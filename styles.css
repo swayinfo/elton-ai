@@ -1729,6 +1729,7 @@ body.is-mobile .oa-gallery { grid-template-columns: 1fr 1fr; }
 .oa-phone-txt { flex: 1; min-width: 0; text-align: left; }
 .oa-phone-title { font-size: 15px; font-weight: 650; color: var(--text-normal); }
 .oa-phone-sub { font-size: 12.5px; line-height: 1.5; color: var(--text-muted); margin-top: 2px; }
+.oa-phone-key { display: inline-block; margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--interactive-accent); text-decoration: none; }
 .oa-phone-sw .setting-item { border: 0; padding: 0; }
 .oa-phone-sw .setting-item-info { display: none; }
 .oa-steps { display: flex; flex-direction: column; gap: 0; margin-bottom: 10px; border: 1px solid var(--background-modifier-border); border-radius: 12px; overflow: hidden; }

@@ -259,4 +259,12 @@ Object.assign(RU, {
   "Turn it on in Obsidian on your computer — Settings → Elton AI → Phone. The app then talks to that computer.":
     "Включается в Obsidian на компьютере: Настройки → Elton AI → Телефон. Приложение потом говорит с этим компьютером.",
   "Set up on the computer — it is the one that answers": "Настраивается на компьютере — отвечает он",
+  "There is no Elton AI key in the plugin. The phone app works through it: get a key in the bot and paste it into the Elton AI settings.":
+    "В плагине нет ключа Elton AI. Приложение на телефоне работает через него: возьмите ключ в боте и вставьте его в настройках Elton AI.",
+  "The server does not know this Elton AI key. Check the key in the settings or get one in the bot.":
+    "Сервер не знает такого ключа Elton AI. Проверьте ключ в настройках или возьмите его в боте.",
+  "The server could not check the key just now. Trying again by itself.":
+    "Сервер не смог проверить ключ прямо сейчас. Попробую снова сам.",
+  "Too many attempts. Trying again in a minute.": "Слишком много попыток. Попробую снова через минуту.",
+  "Get a key in the bot": "Взять ключ в боте",
 });

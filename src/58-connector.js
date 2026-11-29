@@ -63,12 +63,15 @@ class ConnectorBridge {
    */
   async claimCode() {
     const key = (this.plugin.settings.keys && this.plugin.settings.keys.obsimind) || "";
-    if (!key) { this.lastError = t("No key"); return false; }
+    if (!key) { this.lastError = "no-key"; return false; }
     try {
       await this.req("/api/claim", { code: this.cfg.code, key });
       return true;
     } catch (e) {
-      this.lastError = e.message || String(e);
+      // 403 на этом шаге — сервер не знает ключа, а не «нет связи»: так
+      // это и показываем. 503 — сервер не смог свериться с базой.
+      const m = (e && e.message) || String(e);
+      this.lastError = m === "403" ? "bad-key" : m === "503" ? "check-failed" : m;
       return false;
     }
   }
@@ -114,6 +117,15 @@ class ConnectorBridge {
     return main === "https://app.eltonlabs.org"
       ? [main, "https://relay.eltonlabs.org"]
       : [main];
+  }
+
+  /** Что сказать человеку про ошибку связи — словами, а не кодом ответа. */
+  static errorText(e) {
+    if (e === "no-key") return t("There is no Elton AI key in the plugin. The phone app works through it: get a key in the bot and paste it into the Elton AI settings.");
+    if (e === "bad-key") return t("The server does not know this Elton AI key. Check the key in the settings or get one in the bot.");
+    if (e === "check-failed") return t("The server could not check the key just now. Trying again by itself.");
+    if (e === "429") return t("Too many attempts. Trying again in a minute.");
+    return t("No connection to the server: {0}", e);
   }
 
   async req(path, body) {

@@ -1592,8 +1592,13 @@ class AssistantSettingTab extends PluginSettingTab {
     txt.createDiv({ cls: "oa-phone-title", text: on ? t("The phone app is on") : t("The phone app is off") });
     txt.createDiv({ cls: "oa-phone-sub", text: !on
       ? t("Your vault in your pocket: a feed of your notes, your folders and the assistant. The answers come from this computer.")
-      : b.lastError ? t("No connection to the server: {0}", b.lastError)
+      : b.lastError ? b.constructor.errorText(b.lastError)
       : t("This computer is listening. Notes stay here; the phone only asks.") });
+    // Нет ключа или он чужой — сразу и дорога к ключу.
+    if (on && (b.lastError === "no-key" || b.lastError === "bad-key")) {
+      txt.createEl("a", { cls: "oa-phone-key", text: t("Get a key in the bot") + " →",
+        href: "https://t.me/elton_ai_obsidian_bot?start=gift" });
+    }
     const sw = hero.createDiv({ cls: "oa-phone-sw" });
     new Setting(sw).addToggle((x) => x.setValue(!!cn.enabled).onChange(async (v) => {
       cn.enabled = v;
