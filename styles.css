@@ -2143,3 +2143,6 @@ body:not(.is-mobile) .mod-right-split .oa-chat.is-empty .oa-chat-bar { margin-bo
 /* Unlimited, but the answer was paid for: a muted note with the switch. */
 .oa-paid-note { margin-top: 6px; font-size: var(--font-ui-smaller); color: var(--text-muted); line-height: 1.4; }
 .oa-paid-note button { margin-left: 4px; padding: 2px 8px; height: auto; font-size: var(--font-ui-smaller); }
+
+/* Where a freshly written base is drawn to count what it shows. */
+.oa-offscreen { position: fixed; left: -4000px; top: 0; width: 900px; height: 600px; visibility: hidden; pointer-events: none; }

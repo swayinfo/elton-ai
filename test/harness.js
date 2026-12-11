@@ -130,7 +130,7 @@ const EXPOSED = [
   "VaultMcpServer", "CliAgent", "makeAgent", "engineOf", "readClaudeLine", "readCodexLine",
   "claudeArgs", "codexArgs", "engineErrorText", "transcriptFor", "chooseEngine", "mcpTools",
   "youtubeId", "transcriptLines", "youtubeBrief", "youtubeTool", "picturesDirectBrief", "LONG_RESULT_TOOLS", "renderDraft", "ConversationMemory", "pageText", "articleBrief", "articleTool",
-  "checkBase", "checkWrittenBlocks", "checkReport", "mergeAfterCheck",
+  "checkBase", "checkWrittenBlocks", "checkReport", "mergeAfterCheck", "dropNumberTags", "baseCountLine",
 ];
 
 /** Replay a captured SSE body through the parser, in chunks of `size` bytes. */

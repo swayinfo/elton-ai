@@ -129,6 +129,60 @@ function checkBase(yamlText) {
 }
 
 /**
+ * How many notes each view of a base really shows: [{ name, rows }], or null
+ * when it cannot be told.
+ *
+ * Seen live: a well-formed base whose filter matched nothing, and an answer
+ * saying "six films are in it". There is no API that runs a base, so Obsidian
+ * draws it out of sight and the number is read off its own toolbar. That takes
+ * about a fifth of a second a view; only the first few are looked at.
+ */
+async function countBaseRows(app, src, sourcePath) {
+  if (typeof document === "undefined" || !document.body || !document.body.createDiv) return null;
+  if (!MarkdownRenderer || !MarkdownRenderer.render || !obsidian.stringifyYaml) return null;
+  const out = [];
+  try {
+    const y = obsidian.parseYaml(src);
+    for (const view of y.views.slice(0, 3)) {
+      const box = document.body.createDiv({ cls: "oa-offscreen" });
+      const owner = new obsidian.Component();
+      owner.load();
+      let rows = null;
+      try {
+        const one = obsidian.stringifyYaml(Object.assign({}, y, { views: [view] }));
+        await MarkdownRenderer.render(app, "```base\n" + one.replace(/\s*$/, "") + "\n```", box, sourcePath || "", owner);
+        // A count of nothing is asked twice: right after a write the index may be a moment behind.
+        for (let i = 0; i < 12; i++) {
+          await new Promise((r) => window.setTimeout(r, 120));
+          const el = box.querySelector(".bases-toolbar-result-count");
+          const n = el && /\d[\d\s.,]*/.exec(el.textContent || "");
+          if (!n) continue;
+          rows = Number(n[0].replace(/\D/g, ""));
+          if (rows || i >= 6) break;
+        }
+      } finally {
+        owner.unload();
+        box.remove();
+      }
+      if (rows == null) return out.length ? out : null;
+      out.push({ name: String(view.name || view.type || ""), rows });
+    }
+  } catch { return out.length ? out : null; }
+  return out;
+}
+
+/** What to tell the model about those counts. */
+function baseCountLine(label, counts) {
+  if (!counts || !counts.length) return `${label} is well-formed (how many notes it shows could not be checked).`;
+  const list = counts.map((c) => `«${c.name}» shows ${c.rows} ${c.rows === 1 ? "note" : "notes"}`).join(", ");
+  const empty = counts.filter((c) => !c.rows);
+  if (!empty.length) return `${label} renders: ${list}.`;
+  return `${label} renders, but ${list}. An empty view means its filter matches nothing. If notes should be there, `
+    + "read the properties of one of them, compare names, types and folder with the filter, and fix it (replace_in_note) before you answer. "
+    + "If it is meant to be empty for now, say so — do not tell the user notes are in it.";
+}
+
+/**
  * Every dataview, dataviewjs and base block in `text`, checked.
  * Returns [{ ok, line }] in the order they appear.
  */
@@ -146,7 +200,8 @@ async function checkWrittenBlocks(app, text, sourcePath) {
         continue;
       }
       const p = checkBase(src);
-      res.push(p.length ? { ok: false, line: `${label} will not render: ${p.join("; ")}` } : { ok: true, line: `${label} is well-formed.` });
+      if (p.length) { res.push({ ok: false, line: `${label} will not render: ${p.join("; ")}` }); continue; }
+      res.push({ ok: true, line: baseCountLine(label, await countBaseRows(app, src, sourcePath)) });
       continue;
     }
     const dv = dataviewPlugin(app);
@@ -192,4 +247,38 @@ function checkReport(results) {
   const bad = results.some((r) => !r.ok);
   return "\n\nChecked whether it renders:\n- " + results.map((r) => r.line).join("\n- ")
     + (bad ? "\nFix what does not work (replace_in_note) before you answer. Do not call it ready until it is." : "");
+}
+
+/**
+ * A tag made of digits alone is not a tag to Obsidian: `tags: [итоги, 2026]`
+ * turned the whole property orange with a warning. The number is dropped from
+ * what the assistant writes; `before` is the note as it was, and a number the
+ * person had there already stays theirs.
+ */
+function dropNumberTags(md, before = "") {
+  const text = String(md || "");
+  const fm = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!fm) return text;
+  const had = String(before || "").match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  const bad = (x) => {
+    const n = String(x).trim().replace(/^["']|["']$/g, "").replace(/^#/, "");
+    return /^\d+$/.test(n) && !(had && new RegExp("(^|[^\\w-])" + n + "(?![\\w-])").test(had[1]));
+  };
+  const out = [];
+  let inTags = false;
+  for (const line of fm[1].split(/\r?\n/)) {
+    const head = line.match(/^(tags?)\s*:\s*(.*)$/i);
+    if (head) {
+      inTags = !head[2].trim();
+      const list = head[2].trim().match(/^\[(.*)\]$/);
+      if (list) out.push(`${head[1]}: [${list[1].split(",").map((x) => x.trim()).filter((x) => x && !bad(x)).join(", ")}]`);
+      else out.push(head[2].trim() && bad(head[2]) ? `${head[1]}:` : line);
+      continue;
+    }
+    const item = inTags && line.match(/^\s*-\s+(.*)$/);
+    if (item) { if (!bad(item[1])) out.push(line); continue; }
+    if (/^\S/.test(line)) inTags = false;
+    out.push(line);
+  }
+  return text.replace(fm[1], () => out.join("\n"));
 }

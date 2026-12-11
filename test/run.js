@@ -2982,6 +2982,12 @@ function eq(actual, expected, name) {
     ok(/3 rows/.test(r[1].line) && /#2/.test(r[1].line), "рабочий запрос: сколько строк и который по счёту");
     ok(/Fix what does not work/.test(T.checkReport(r)), "ошибки идут модели с просьбой исправить");
     eq(T.checkReport([]), "", "нечего проверять — ничего не добавляется");
+    eq(T.dropNumberTags("---\ntags:\n  - итоги\n  - 2026\nДата: 2026-12-12\n---\nтекст 2026"), "---\ntags:\n  - итоги\nДата: 2026-12-12\n---\nтекст 2026", "тег из одних цифр не пишется, остальное на месте");
+    eq(T.dropNumberTags("---\ntags: [итоги, 2026]\n---\n"), "---\ntags: [итоги]\n---\n", "то же для тегов в строку");
+    eq(T.dropNumberTags("---\ntags:\n  - 2026\n---\n", "---\ntags:\n  - 2026\n---\n"), "---\ntags:\n  - 2026\n---\n", "число, которое поставил человек, остаётся");
+    ok(/shows 0 notes/.test(T.baseCountLine("the base block", [{ name: "Все", rows: 0 }])) && /fix it/.test(T.baseCountLine("x", [{ name: "Все", rows: 0 }])), "пустая база: модель об этом узнаёт");
+    ok(/shows 6 notes\.$/.test(T.baseCountLine("the base block", [{ name: "Все", rows: 6 }])), "полная база: сколько в ней заметок");
+    eq(T.dropNumberTags("просто текст\n- 2026"), "просто текст\n- 2026", "без свойств ничего не меняется");
 
     // Свойства: «какие фильмы не смотрел» — ответ по всем заметкам, а не по первым 60.
     const files = [];

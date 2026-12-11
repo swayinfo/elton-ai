@@ -729,8 +729,9 @@ class VaultBridge {
       path = normalizePath((dir ? dir + "/" : "") + base + " " + n++ + ".md");
     }
     if (!this.inScope(path)) throw new Error("out-of-scope");
-    const f = await this.app.vault.create(path, String(content || ""));
-    await this.journalCreate(f, String(content || ""));
+    const body = dropNumberTags(String(content || ""));
+    const f = await this.app.vault.create(path, body);
+    await this.journalCreate(f, body);
     return f;
   }
 
@@ -1182,7 +1183,8 @@ class VaultBridge {
   /** The whole file at once. Snapshotted first, like every other write. */
   async rewriteNote(file, content) {
     await this.remember(file);
-    await this.app.vault.modify(file, String(content));
+    const before = await this.app.vault.read(file);
+    await this.app.vault.modify(file, dropNumberTags(String(content), before));
   }
 
   async replaceInNote(file, find, replace) {
