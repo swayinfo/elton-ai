@@ -1,36 +1,37 @@
-# 🧠 Elton AI
+# Elton AI
 
-**An assistant that lives in your Obsidian vault — and goes everywhere with you.**
-Ask it anything about your own notes, dictate a thought, photograph a page,
-plan a project: it answers from what *you* wrote and files new notes the way
-*you* file them. The same assistant on your computer, on your phone and in
-Telegram — and it remembers the conversation.
+**Capture anywhere. Find it filed.** Talk, type or snap a photo — in Obsidian,
+on your phone or in Telegram. Elton AI files it into your own templates and
+folders, and answers from what you wrote.
 
-**[Русский](#-elton-ai-по-русски) · English** · desktop and mobile · open source · MIT
+**[Русский](#elton-ai-по-русски) · English**
 
-> **Try it free:** open [@elton_ai_obsidian_bot](https://t.me/elton_ai_obsidian_bot),
-> press Start — that is your key. Promo code **Gift** gives you credits to try
-> everything. Or bring your own key from OpenAI or OpenRouter, or run a local model
-> in Ollama: the plugin takes any of them.
+Works on desktop and on mobile (Android / iOS), and in your own Telegram.
 
-![Elton AI 4.0 — your Obsidian vault answers for itself, now in your pocket](docs/v4-hero-en.jpg)
+> **Feedback goes to the Telegram bot [@elton_feedback_bot](https://t.me/elton_feedback_bot).**
+> A bug, a missing feature, something awkward on the phone — send it an
+> ordinary message, a screenshot helps. No GitHub account, no form. Every
+> message is read, and the next versions are built from them.
 
----
+![Elton AI — Capture anywhere. Find it filed.](docs/hero-en.jpg)
 
-## One assistant, three places
-
-| In Obsidian | On your phone | In Telegram |
-| --- | --- | --- |
-| A panel beside your notes. Type, or hold a key and talk — it answers out loud. It sees the note you have open. | An app that installs from the browser: a **feed** of your own notes, your **folders** exactly as on the computer, and **chats** with the assistant. | A bot in your own Telegram. Ask on the go, get a formatted answer, send a voice message. |
-
-Your notes never move to a server. The phone asks, **your computer answers**, and
-everything in between is end-to-end encrypted.
-
-![Ask right where you write — in Obsidian](docs/v4-desktop-en.jpg)
+|  |  |
+| --- | --- |
+| ![Ask in Obsidian](docs/card-ask-en.jpg) | ![One tap on the open note](docs/card-acts-en.jpg) |
+| **Ask right where you write** — a panel beside your notes. It reads what you have and answers from it, with sources. Type, or hold a key and talk. | **The note you are on, at hand** — in brief, related notes, what to improve, next steps: one tap. Type `[[` to point at any other note. |
+| ![Feed](docs/card-feed-en.jpg) | ![Photo](docs/card-photo-en.jpg) |
+| **Your notes as a feed** — on the phone, one note per screen, swipe for the next. | **A photo, done your way** — into a note, as text read off the page, or *"what is this?"* |
+| ![Memory](docs/card-memory-en.jpg) | ![Trust](docs/card-trust-en.jpg) |
+| **It remembers the conversation** — *"and add…"* lands in the same note; undo right under the answer. | **You decide how far it reaches** — read only, read and write, or full; private folders are never read. |
 
 ---
 
-## What it is good at
+## What it does
+
+**One assistant, three places.** A panel in Obsidian, an app on the phone, a bot in
+your Telegram — the same assistant, and it remembers the conversation. Your notes
+never move to a server: the phone asks, **your computer answers**, and everything
+in between is end-to-end encrypted.
 
 **Asking your own notes.** *"What did I decide about the flat in March?"*,
 *"What have I been thinking about this week?"* — it searches by words and by
@@ -64,13 +65,7 @@ of handwriting, or *"what is this?"* — you choose on the phone before sending.
 time of day (a morning digest that lands in a note, in Telegram or in the app).
 
 **Voice both ways.** Hold a key anywhere in Obsidian and speak. Answers are read
-aloud by a cloud voice or a local Piper — or stay silent if you prefer text.
-
-|  |  |
-| --- | --- |
-| ![Your notes, one swipe at a time](docs/v4-feed-en.jpg) | ![It remembers the conversation](docs/v4-memory-en.jpg) |
-| ![A photo goes where you meant](docs/v4-photo-en.jpg) | ![Your folders, exactly as in Obsidian](docs/v4-folders-en.jpg) |
-| ![Answers from your own notes](docs/v4-search-en.jpg) | ![You decide how far it reaches](docs/v4-trust-en.jpg) |
+aloud by a cloud voice or the free system voice — or stay silent if you prefer text.
 
 ---
 
@@ -95,14 +90,44 @@ The fair question, and the answer is built in rather than promised:
 
 ---
 
-## Get started in two minutes
+## Start in a minute
 
 1. Settings → Community plugins → Browse → **Elton AI** → Install → Enable.
-2. A short welcome opens: pick where answers come from, paste the key, choose how
-   far it may reach. It can be reopened any time on **Settings → Elton AI → Home**.
-3. Open the panel from the ribbon and ask something. For the phone, switch on
-   **Settings → Elton AI → Phone** and type the code once in the app at
-   [app.eltonlabs.org](https://app.eltonlabs.org).
+2. A short welcome asks where answers come from and how far the assistant may reach.
+3. Open the panel from the ribbon — the cursor is already in the box — and ask.
+
+**Where answers come from — your choice:**
+
+| Option | What you need | Cost |
+|---|---|---|
+| Your own key | OpenAI or OpenRouter | what the provider charges |
+| A local model | Ollama or LM Studio | free, nothing leaves the computer |
+| Your subscription | Claude Code or Codex installed and signed in | already paid |
+| **Elton AI key** | [@elton_ai_obsidian_bot](https://t.me/elton_ai_obsidian_bot) → Start; promo code **Gift** gives credits to try everything | top up any amount, or **Unlimited** — 490 ₽ / 30 days |
+
+The phone app ([app.eltonlabs.org](https://app.eltonlabs.org)) needs the Elton AI key;
+the plugin and your own Telegram bot work with any of the above.
+
+---
+
+## What's new in 5.0
+
+- **Your Claude or ChatGPT subscription can answer** — if Claude Code or Codex is
+  installed and signed in on the computer, pick it in Settings → Connections → MCP.
+  No key needed; the free system voice reads the answers.
+- **Send a link to a video or an article** — get the gist; a video comes with
+  clickable time codes (videos need your own free Apify key, articles work
+  without one).
+- **Screenshots and photos in the chat** — paste, drop or attach them.
+- **Tables that really open** — ask for a base or a Dataview list; it is checked
+  before you see it, and mistakes are fixed on the spot.
+- **«Which films have I not watched?»** — it filters notes by their properties and
+  looks at every note, not at a sample.
+- **Conversation history** — switch between chats in one click; `/` in the box lists
+  the commands.
+- **A guide inside the plugin** — every feature and every setting, a page at a time.
+- **Simpler settings** — one «Connections» tab for the phone, Telegram and MCP; one
+  list of private folders.
 
 ---
 
@@ -126,15 +151,6 @@ The fair question, and the answer is built in rather than promised:
 
 ---
 
-## Something not working? An idea?
-
-Write to the Telegram bot **[@elton_feedback_bot](https://t.me/elton_feedback_bot)** —
-complaints, ideas and "this does not work" all go there. A plain message is enough,
-a screenshot helps, and every message is read. The link is also on
-**Settings → Elton AI → Home** and in the phone app's settings.
-
----
-
 ## Install
 
 Settings → Community plugins → Browse → search for **Elton AI** → Install →
@@ -155,6 +171,61 @@ from Settings → Elton AI → **Home** → **Welcome tour**.
 Download `main.js`, `manifest.json` and `styles.css` from the
 [latest release](https://github.com/swayinfo/elton-ai/releases/latest) into
 `<vault>/.obsidian/plugins/elton-ai/`, then reload Obsidian.
+
+---
+
+## Privacy and external services
+
+### Private folders
+
+Answering a question sends parts of your notes to your provider. So there is a list of folders it never touches: **Settings → Elton AI → Access → Private folders**.
+
+"Never" means: not read, not found by search, not indexed, not sent — and not offered as "the note on screen" even when it is open in front of you. The check runs before every other one and does not depend on the working scope: in "whole vault" mode private folders are still closed. Subfolders are closed with their parent.
+
+This is where medical records, finances, passwords, other people's information and anything under an agreement belong.
+
+(Up to 4.x there was also "where it may work", a second folder list with three modes. 5.0 folds it into this one: folders that were outside the working area become private on the first start, so nothing hidden before becomes visible.)
+
+There is also a weaker list, **"Left out of the index"**: those notes can still be opened when you ask for one by name, they are simply never sent away in bulk when the index is built. As useful for a large archive you would rather not pay to embed as for anything delicate.
+
+### Where requests go
+
+The plugin contacts the provider you chose in settings, and — only if you switched them on yourself — the bot and the connector. It carries no key of its own and no hidden addresses; this list is exhaustive.
+
+| Address | When it is used | What is sent |
+|---|---|---|
+| `api.eltonlabs.org` | the **Elton AI** provider | the request, the note fragments found for it, and the audio of what you said, for transcription |
+| `openrouter.ai` | the **OpenRouter** provider and web search | the same |
+| `api.openai.com` | the **OpenAI** provider | the same |
+| `localhost:11434` | a local model (Ollama / LM Studio) | nothing leaves the machine |
+| `api.telegram.org` | only if you connected a bot | your messages to the bot and the assistant's replies |
+| `media.giphy.com` | only the Telegram waiting animation, once | nothing — a picture is downloaded |
+| `app.eltonlabs.org` | only if you switched the **connector** on | your messages from the app and the assistant's replies, and the notes, folder names and pictures you open in the app's feed and folders — all encrypted end to end, so the relay carries text it cannot read, and a note you opened is deleted from it the moment the phone has it. Besides those, your Elton AI key, once every few hours: a connection code is only claimed against a working key, or anyone could reach a vault by inventing twelve characters. The key itself is not stored on the server |
+| `relay.eltonlabs.org` | the same, as a fallback address | the same |
+| `base.eltonlabs.org` | only when you top the balance up from the app | the amount and your key, to get a payment link back |
+| `api.eltonlabs.org/skills` | only with the Elton AI provider | nothing is sent; short guides to Obsidian's own file formats are fetched, so the assistant writes a Kanban board or a Base that actually renders |
+| `api.apify.com` | only if you added your own Apify key and send a YouTube link, or a page the plugin could not read by itself | the link, with your Apify key; the transcript or the page text comes back |
+| the site of a link you send | only when you send a link to an article and ask about it | an ordinary page request, as a browser would make; nothing of yours is sent |
+| `github.com`, `raw.githubusercontent.com` | twice a day at most, unless switched off on the Home tab | nothing — the plugin reads the version number of the latest release, to tell you an update is out. It never downloads or installs it: the button opens the plugin's page in Community plugins, and Obsidian updates it |
+| `127.0.0.1:27271` | only with Claude Code or Codex chosen, or "Open the vault to agents" switched on | a local address on your own computer, closed to the network and to web pages; it gives your Claude Code or Codex the same vault tools the panel has, behind a secret key |
+
+### Programs on your computer and files outside the vault (desktop only)
+
+Only if you choose **Claude Code** or **Codex** in Settings → Connections → MCP: the plugin runs that program — the official, unmodified one you installed and signed in to yourself — to get an answer, the same way you would run it in a terminal. The plugin never sees or stores your sign-in; the answer is billed to your own subscription. While it runs, a few temporary files (the instructions and any picture you attached) live in the system's temporary folder and are deleted afterwards. The buttons **Add to Claude Code / Add to Codex** run that program's own `mcp add` command, which writes one entry to its configuration in your home folder. Nothing of this happens on a phone, or unless you chose it.
+
+Elton AI is the author's own service, for people who would rather not set up an account and a key somewhere first: one balance, topped up from a Telegram bot, no card details left with a foreign provider and no separate signup. There is a free trial to see whether the whole thing suits you — promo code `Gift` — and what it costs, which models it covers and how to top it up is on **[eltonlabs.org/en/elton-ai](https://eltonlabs.org/en/elton-ai)**. Using it is also what pays for this plugin being worked on. Every other provider works without it and the plugin loses nothing.
+
+**Two things the catalogue's review flags for any plugin like this, spelled out.** The plugin asks Obsidian for the list of files in the vault — that is what makes search possible at all — but a file being listed is not a file being read: contents are only opened when a question needs them, and private folders are excluded from the list itself. And it writes to the system clipboard, for the "copy" buttons under an answer and under an automation's result. It never reads the clipboard.
+
+**No telemetry, and no self-updating.** The plugin collects nothing about you, keeps no statistics, and sends no analytics anywhere. It does not download code, dependencies or updates of itself — new versions come from the community catalogue or from BRAT, like any other plugin. The guides mentioned above are plain text for the model to read, not code, and the plugin ships with its own copies built in; the service only adds to them.
+
+Requests to a provider are seen by that provider, as with any API — that is true of OpenAI and OpenRouter as much as of Elton AI, which keeps no copies of your notes. If you would rather not rely on someone else's service at all, use your own key or a local model, and the author's service is never contacted.
+
+Your notes stay in your vault. Only the text needed to answer the question at hand is sent: the fragments found, the note on screen, and the context note.
+
+Keys are stored in `data.json` inside the plugin's folder as plain text — that is how every Obsidian plugin works. Do not keep keys in a vault you share publicly.
+
+With a local model, nothing goes out at all.
 
 ---
 
@@ -207,54 +278,6 @@ If something here breaks, you know who to ask, and I am easy to find.
 
 ---
 
-## Privacy and external services
-
-### Private folders
-
-Answering a question sends parts of your notes to your provider. So there is a list of folders it never touches: **Settings → Elton AI → Access → Private folders**.
-
-"Never" means: not read, not found by search, not indexed, not sent — and not offered as "the note on screen" even when it is open in front of you. The check runs before every other one and does not depend on the working scope: in "whole vault" mode private folders are still closed. Subfolders are closed with their parent.
-
-This is where medical records, finances, passwords, other people's information and anything under an agreement belong.
-
-It is not the same thing as "where it may work". The scope answers "which part of the vault does it live in day to day" and has three modes that exclude each other — there is no way to say "work everywhere except my medical notes" with it. Private folders answer a different question and apply on top of the scope.
-
-There is also a weaker list, **"Left out of the index"**: those notes can still be opened when you ask for one by name, they are simply never sent away in bulk when the index is built. As useful for a large archive you would rather not pay to embed as for anything delicate.
-
-### Where requests go
-
-The plugin contacts the provider you chose in settings, and — only if you switched them on yourself — the bot and the connector. It carries no key of its own and no hidden addresses; this list is exhaustive.
-
-| Address | When it is used | What is sent |
-|---|---|---|
-| `api.eltonlabs.org` | the **Elton AI** provider | the request, the note fragments found for it, and the audio of what you said, for transcription |
-| `openrouter.ai` | the **OpenRouter** provider and web search | the same |
-| `api.openai.com` | the **OpenAI** provider | the same |
-| `localhost:11434` | a local model (Ollama / LM Studio) | nothing leaves the machine |
-| `localhost:5000` | the local Piper voice | only the answer text, to be spoken |
-| `api.telegram.org` | only if you connected a bot | your messages to the bot and the assistant's replies |
-| `media.giphy.com` | only the Telegram waiting animation, once | nothing — a picture is downloaded |
-| `app.eltonlabs.org` | only if you switched the **connector** on | your messages from the app and the assistant's replies, and the notes, folder names and pictures you open in the app's feed and folders — all encrypted end to end, so the relay carries text it cannot read, and a note you opened is deleted from it the moment the phone has it. Besides those, your Elton AI key, once every few hours: a connection code is only claimed against a working key, or anyone could reach a vault by inventing twelve characters. The key itself is not stored on the server |
-| `relay.eltonlabs.org` | the same, as a fallback address | the same |
-| `base.eltonlabs.org` | only when you top the balance up from the app | the amount and your key, to get a payment link back |
-| `api.eltonlabs.org/skills` | only with the Elton AI provider | nothing is sent; short guides to Obsidian's own file formats are fetched, so the assistant writes a Kanban board or a Base that actually renders |
-
-Elton AI is the author's own service, for people who would rather not set up an account and a key somewhere first: one balance, topped up from a Telegram bot, no card details left with a foreign provider and no separate signup. There is a free trial to see whether the whole thing suits you — promo code `Gift` — and what it costs, which models it covers and how to top it up is on **[eltonlabs.org/en/elton-ai](https://eltonlabs.org/en/elton-ai)**. Using it is also what pays for this plugin being worked on. Every other provider works without it and the plugin loses nothing.
-
-**Two things the catalogue's review flags for any plugin like this, spelled out.** The plugin asks Obsidian for the list of files in the vault — that is what makes search possible at all — but a file being listed is not a file being read: contents are only opened when a question needs them, and private folders are excluded from the list itself. And it writes to the system clipboard, for the "copy" buttons under an answer and under an automation's result. It never reads the clipboard.
-
-**No telemetry, and no self-updating.** The plugin collects nothing about you, keeps no statistics, and sends no analytics anywhere. It does not download code, dependencies or updates of itself — new versions come from the community catalogue or from BRAT, like any other plugin. The guides mentioned above are plain text for the model to read, not code, and the plugin ships with its own copies built in; the service only adds to them.
-
-Requests to a provider are seen by that provider, as with any API — that is true of OpenAI and OpenRouter as much as of Elton AI, which keeps no copies of your notes. If you would rather not rely on someone else's service at all, use your own key or a local model, and the author's service is never contacted.
-
-Your notes stay in your vault. Only the text needed to answer the question at hand is sent: the fragments found, the note on screen, and the context note.
-
-Keys are stored in `data.json` inside the plugin's folder as plain text — that is how every Obsidian plugin works. Do not keep keys in a vault you share publicly.
-
-With a local model, nothing goes out at all.
-
----
-
 ## Building from source
 
 `main.js` is assembled from the files in `src/` by concatenation, in the order
@@ -278,42 +301,40 @@ MIT — see [LICENSE](LICENSE).
 ---
 ---
 
----
----
+# Elton AI по-русски
 
-# 🧠 Elton AI (по-русски)
+**Записывай откуда угодно — найдёшь уже разложенным.** Говорите, пишите или
+фотографируйте — в Obsidian, на телефоне или в Телеграме. Elton AI положит это
+в ваши шаблоны и папки и ответит по вашим же заметкам.
 
-**Ассистент, который живёт в вашем хранилище Obsidian — и ходит с вами везде.**
-Спросите что угодно о своих заметках, надиктуйте мысль, сфотографируйте страницу,
-задумайте проект — он отвечает из того, что написали *вы*, и раскладывает новые
-заметки так, как раскладываете *вы*. Один и тот же ассистент на компьютере, на
-телефоне и в Телеграме — и он помнит разговор.
+**Русский · [English](#elton-ai)**
 
-**Русский · [English](#-elton-ai)** · компьютер и телефон · открытый код · MIT
+Работает на компьютере и на телефоне (Android / iOS), а ещё в вашем Телеграме.
 
-> **Попробовать бесплатно:** откройте [@elton_ai_obsidian_bot](https://t.me/elton_ai_obsidian_bot),
-> нажмите «Start» — это и есть ключ. Промокод **«Подарок»** даёт кредиты, чтобы
-> попробовать всё. Или свой ключ от OpenAI, OpenRouter, локальная модель в Ollama —
-> плагин работает с любым.
+> **Отзывы — в телеграм-бот [@elton_feedback_bot](https://t.me/elton_feedback_bot).**
+> Ошибка, не хватает функции, неудобно на телефоне — напишите обычным
+> сообщением, скриншот поможет. Без аккаунта на GitHub и без форм. Читаем
+> каждое, и следующие версии собираются из них.
 
-![Elton AI 4.0 — хранилище Obsidian отвечает само, теперь и в кармане](docs/v4-hero.jpg)
+![Elton AI — записывай откуда угодно, найдёшь уже разложенным](docs/hero.jpg)
 
----
-
-## Один ассистент — три места
-
-| В Obsidian | На телефоне | В Телеграме |
-| --- | --- | --- |
-| Панель рядом с заметками. Пишите или зажмите клавишу и говорите — ответит вслух. Видит открытую заметку. | Приложение, которое ставится из браузера: **лента** из ваших заметок, **папки** точно как на компьютере и **чаты** с ассистентом. | Бот в вашем Телеграме. Спросить на ходу, получить оформленный ответ, отправить голосовое. |
-
-Заметки не переезжают на сервер. Телефон спрашивает — **отвечает ваш компьютер**,
-а всё, что между ними, зашифровано из конца в конец.
-
-![Спросите прямо в Obsidian](docs/v4-desktop.jpg)
+|  |  |
+| --- | --- |
+| ![Спросить в Obsidian](docs/card-ask.jpg) | ![Открытая заметка в одно касание](docs/card-acts.jpg) |
+| **Спросите там же, где пишете** — панель рядом с заметками. Читает то, что у вас есть, и отвечает по этому, с источниками. Пишите или зажмите клавишу и говорите. | **Открытая заметка — под рукой** — кратко, связанные, что улучшить, план действий: одно касание. `[[` — указать на любую другую заметку. |
+| ![Лента](docs/card-feed.jpg) | ![Фото](docs/card-photo.jpg) |
+| **Заметки лентой** — на телефоне, одна заметка на экран, свайп — следующая. | **Фото — как вам нужно** — в заметку, текстом со страницы или *«что это?»* |
+| ![Память](docs/card-memory.jpg) | ![Доступ](docs/card-trust.jpg) |
+| **Помнит разговор** — *«и добавь…»* попадает в ту же заметку; отмена прямо под ответом. | **Вы решаете, куда ему можно** — только читать, читать и писать или полный; личные папки не читаются. |
 
 ---
 
-## Что он умеет лучше всего
+## Что он умеет
+
+**Один ассистент — три места.** Панель в Obsidian, приложение на телефоне, бот в
+вашем Телеграме — один и тот же ассистент, и он помнит разговор. Заметки не
+переезжают на сервер: телефон спрашивает — **отвечает ваш компьютер**, а всё, что
+между ними, зашифровано из конца в конец.
 
 **Спросить свои заметки.** «Что я решил про квартиру в марте?», «О чём я думал на
 этой неделе?» — ищет по словам и по смыслу, читает найденное и отвечает из него.
@@ -346,13 +367,7 @@ MIT — see [LICENSE](LICENSE).
 (утренняя сводка — в заметку, в Телеграм или в приложение).
 
 **Голос в обе стороны.** Зажмите клавишу в любом месте Obsidian и говорите. Ответы
-читает облачный голос или локальный Piper — или молчит, если вам удобнее текст.
-
-|  |  |
-| --- | --- |
-| ![Свои заметки — свайпом, как в TikTok](docs/v4-feed.jpg) | ![Помнит разговор](docs/v4-memory.jpg) |
-| ![Фото — туда, куда нужно](docs/v4-photo.jpg) | ![Папки — точно как в Obsidian](docs/v4-folders.jpg) |
-| ![Отвечает по вашим заметкам](docs/v4-search.jpg) | ![Вы решаете, куда ему можно](docs/v4-trust.jpg) |
+читает облачный голос или бесплатный системный — или молчит, если вам удобнее текст.
 
 ---
 
@@ -376,14 +391,44 @@ MIT — see [LICENSE](LICENSE).
 
 ---
 
-## Начать за две минуты
+## Начать за минуту
 
 1. Настройки → Сторонние плагины → Обзор → **Elton AI** → Установить → Включить.
-2. Откроется короткое знакомство: откуда брать ответы, ключ, что ему можно. Его
-   можно открыть снова в любой момент: **Настройки → Elton AI → Главная**.
-3. Откройте панель значком на левой панели и спросите что-нибудь. Для телефона —
-   включите **Настройки → Elton AI → Телефон** и один раз введите код в приложении
-   на [app.eltonlabs.org](https://app.eltonlabs.org).
+2. Короткое знакомство спросит, откуда брать ответы и что ассистенту можно.
+3. Откройте панель значком слева — курсор уже в поле — и спросите.
+
+**Откуда берутся ответы — выбираете вы:**
+
+| Вариант | Что нужно | Сколько стоит |
+|---|---|---|
+| Свой ключ | OpenAI или OpenRouter | по тарифам провайдера |
+| Локальная модель | Ollama или LM Studio | бесплатно, наружу ничего не уходит |
+| Ваша подписка | Claude Code или Codex на компьютере | уже оплачена |
+| **Ключ Elton AI** | [@elton_ai_obsidian_bot](https://t.me/elton_ai_obsidian_bot) → «Старт»; промокод **«Подарок»** даёт кредиты попробовать всё | пополнение на любую сумму или **Безлимит** — 490 ₽ / 30 дней; работает без VPN |
+
+Приложению на телефоне ([app.eltonlabs.org](https://app.eltonlabs.org)) нужен ключ Elton AI;
+плагин и ваш собственный Телеграм-бот работают с любым вариантом выше.
+
+---
+
+## Что нового в 5.0
+
+- **Отвечать может ваша подписка Claude или ChatGPT** — если на компьютере установлен
+  и залогинен Claude Code или Codex, выберите его в «Настройки → Подключения → MCP».
+  Ключ не нужен; ответы читает бесплатный системный голос.
+- **Пришлите ссылку на видео или статью** — получите суть, у видео с
+  кликабельными таймкодами (для видео нужен свой бесплатный ключ Apify, статьи
+  работают без него).
+- **Скриншоты и фото в чате** — вставить, перетащить или прикрепить.
+- **Таблицы, которые открываются** — попросите базу или список Dataview: он проверяется
+  до того, как вы его увидите, ошибки исправляются сразу.
+- **«Какие фильмы я не смотрел?»** — отбирает заметки по свойствам и смотрит все, а не
+  часть.
+- **История разговоров** — переключение между чатами в один клик; `/` в поле ввода
+  показывает команды.
+- **Гайд внутри плагина** — каждая функция и каждая настройка, по странице.
+- **Настройки проще** — одна вкладка «Подключения» для телефона, Telegram и MCP; один
+  список личных папок.
 
 ---
 
@@ -407,15 +452,6 @@ MIT — see [LICENSE](LICENSE).
 
 ---
 
-## Что-то не работает? Есть идея?
-
-Пишите в телеграм-бот **[@elton_feedback_bot](https://t.me/elton_feedback_bot)** —
-жалобы, идеи и «это не работает», всё туда. Обычного сообщения достаточно, скриншот
-поможет, читаем каждое. Ссылка есть и в **Настройки → Elton AI → Главная**, и в
-настройках приложения на телефоне.
-
----
-
 ## Установка
 
 Настройки → Сторонние плагины → Обзор → в поиске **Elton AI** → Установить →
@@ -436,6 +472,59 @@ MIT — see [LICENSE](LICENSE).
 Скачайте `main.js`, `manifest.json` и `styles.css` со
 [страницы релизов](https://github.com/swayinfo/elton-ai/releases/latest) в
 `<ваше хранилище>/.obsidian/plugins/elton-ai/` и перезапустите Obsidian.
+
+---
+
+## Приватность и внешние сервисы
+
+### Личные папки
+
+Чтобы ответить, ассистент отправляет провайдеру куски ваших заметок. Поэтому есть список папок, которые он не трогает никогда: **Настройки → Elton AI → Доступ → Личные папки**.
+
+Что значит «никогда»: такие заметки не читаются, не находятся поиском, не попадают в индекс, не уходят провайдеру — и не подставляются как «заметка на экране», даже если она открыта прямо сейчас. Проверка стоит перед всеми остальными и не зависит от области работы: в режиме «всё хранилище» личные папки всё равно закрыты. Вложенные папки закрыты вместе с родительской.
+
+Сюда стоит положить медицину, финансы, пароли, сведения о других людях и всё, что вы обязались не разглашать.
+
+(До 4.x был ещё второй список — «где ему работать», с тремя режимами. В 5.0 он влит в этот: папки, которые были вне области работы, при первом запуске становятся личными — ничего скрытого раньше не открывается.)
+
+Отдельно есть список **«Не индексировать»** — обещание послабее: такие заметки ассистент откроет, если попросить по имени, но они не уезжают пачкой при построении индекса. Годится для большого архива, который не хочется оплачивать, не меньше, чем для деликатного.
+
+### Куда уходят запросы
+
+Плагин ходит к провайдеру, которого вы выбрали в настройках, и — только если вы сами их включили — к боту и к коннектору. Своего ключа в нём нет, скрытых адресов тоже: список исчерпывающий.
+
+| Адрес | Когда используется | Что уходит |
+|---|---|---|
+| `api.eltonlabs.org` | провайдер **Elton AI** | текст запроса, найденные фрагменты заметок, аудио вашей реплики для распознавания |
+| `openrouter.ai` | провайдер **OpenRouter** и веб-поиск | то же самое |
+| `api.openai.com` | провайдер **OpenAI** | то же самое |
+| `localhost:11434` | локальная модель (Ollama / LM Studio) | ничего не покидает компьютер |
+| `api.telegram.org` | только если вы подключили бота | ваши сообщения боту и ответы ассистента |
+| `media.giphy.com` | только гифка ожидания в Telegram, один раз | ничего — просто скачивается картинка |
+| `app.eltonlabs.org` | только если вы включили **коннектор** | ваши сообщения из приложения и ответы ассистента, а также заметки, названия папок и картинки, которые вы открываете в ленте и папках приложения, — всё под сквозным шифром: посредник несёт текст, который не может прочитать, а открытая заметка удаляется с него, как только телефон её получил. Кроме этого — ваш ключ Elton AI, раз в несколько часов: код подключения закрепляется только по действующему ключу, иначе чужое хранилище открывалось бы по придуманным двенадцати знакам. Сам ключ на сервере не хранится |
+| `relay.eltonlabs.org` | то же самое, запасной адрес | то же самое |
+| `base.eltonlabs.org` | только при пополнении баланса из приложения | сумма и ваш ключ, в ответ приходит ссылка на оплату |
+| `api.eltonlabs.org/skills` | только с провайдером Elton AI | ничего не отправляется; скачиваются короткие справки по форматам самого Obsidian, чтобы ассистент писал канбан-доску или Base, которые действительно рисуются |
+| `api.apify.com` | только если вы добавили свой ключ Apify и прислали ссылку на YouTube или страницу, которую плагин не смог прочитать сам | ссылка и ваш ключ Apify; в ответ приходит расшифровка или текст страницы |
+| сайт присланной ссылки | только когда вы присылаете ссылку на статью и спрашиваете о ней | обычный запрос страницы, как из браузера; ничего вашего не уходит |
+| `github.com`, `raw.githubusercontent.com` | не чаще двух раз в день, если не выключено на «Главной» | ничего — плагин читает номер последней версии, чтобы сказать, что вышло обновление. Сам он его не скачивает и не ставит: кнопка открывает страницу плагина в «Сторонних плагинах», обновляет Obsidian |
+| `127.0.0.1:27271` | только если выбран Claude Code или Codex либо включено «Открыть хранилище агентам» | локальный адрес на вашем же компьютере, закрытый для сети и для веб-страниц; через него ваш Claude Code или Codex получает те же инструменты хранилища, что и панель, по секретному ключу |
+
+### Программы на компьютере и файлы вне хранилища (только компьютер)
+
+Только если вы выбрали **Claude Code** или **Codex** в «Настройки → Подключения → MCP»: плагин запускает эту программу — официальную, без изменений, которую вы сами установили и в которую вошли, — чтобы получить ответ, так же, как вы запустили бы её в терминале. Ваш вход плагин не видит и не хранит; ответ идёт за счёт вашей подписки. Пока она работает, несколько временных файлов (инструкция и приложенная картинка) лежат во временной папке системы и потом удаляются. Кнопки **«Добавить в Claude Code / в Codex»** запускают собственную команду этой программы `mcp add`, которая дописывает одну строку в её настройки в вашей домашней папке. На телефоне ничего этого нет, и без вашего выбора тоже.
+
+Elton AI — собственный сервис автора для тех, кому не хочется сначала заводить где-то аккаунт и ключ: один баланс, пополняется из телеграм-бота, без карты у зарубежного провайдера и без отдельной регистрации. Есть бесплатный пробный доступ, чтобы посмотреть, подходит ли вам всё это, — промокод `Подарок`. Сколько стоит, какие модели доступны и как пополнять — на **[eltonlabs.org/elton-ai](https://eltonlabs.org/elton-ai)**. Этим же оплачивается работа над плагином. Любой другой провайдер работает без него, и плагин от этого ничего не теряет.
+
+**Две вещи, которые проверка каталога отмечает у любого такого плагина — говорю прямо.** Плагин запрашивает у Obsidian список файлов хранилища: без этого поиск невозможен в принципе. Но попасть в список — не то же самое, что быть прочитанным: содержимое открывается, только когда оно нужно для ответа, а личные папки не попадают даже в сам список. И он пишет в системный буфер обмена — для кнопок «копировать» под ответом и под результатом автоматизации. Читать буфер он не умеет.
+
+**Ни телеметрии, ни самообновления.** Плагин ничего не собирает о вас, не считает статистику и не отправляет аналитику никуда. Он не докачивает ни код, ни зависимости, ни собственные обновления — новые версии приходят из каталога или из BRAT, как у любого плагина. Справки, упомянутые выше, — это текст для модели, а не код, и свои копии плагин несёт в себе; сервис их только дополняет.
+
+Заметки остаются в вашем хранилище. Провайдеру уходит только текст, нужный для ответа на конкретный вопрос: найденные фрагменты, открытая заметка и заметка с контекстом.
+
+Ключи хранятся в `data.json` внутри папки плагина открытым текстом — так устроены все плагины Obsidian. Не держите ключи в хранилище, которым делитесь публично.
+
+С локальной моделью в сеть не уходит ничего.
 
 ---
 
@@ -483,52 +572,6 @@ Obsidian, находится в `src/`, а `main.js` в каждом релиз�
   плагина. Не ник.
 
 Если что-то сломается — понятно, кого спрашивать, и найти меня легко.
-
----
-
-## Приватность и внешние сервисы
-
-### Личные папки
-
-Чтобы ответить, ассистент отправляет провайдеру куски ваших заметок. Поэтому есть список папок, которые он не трогает никогда: **Настройки → Elton AI → Доступ → Личные папки**.
-
-Что значит «никогда»: такие заметки не читаются, не находятся поиском, не попадают в индекс, не уходят провайдеру — и не подставляются как «заметка на экране», даже если она открыта прямо сейчас. Проверка стоит перед всеми остальными и не зависит от области работы: в режиме «всё хранилище» личные папки всё равно закрыты. Вложенные папки закрыты вместе с родительской.
-
-Сюда стоит положить медицину, финансы, пароли, сведения о других людях и всё, что вы обязались не разглашать.
-
-Это не то же самое, что «где ему работать». Область работы отвечает на вопрос «в какой части хранилища он живёт изо дня в день» и имеет три взаимоисключающих режима — сказать ими «работай везде, кроме медкарты» нельзя. Личные папки отвечают на другой вопрос и действуют поверх области.
-
-Отдельно есть список **«Не индексировать»** — обещание послабее: такие заметки ассистент откроет, если попросить по имени, но они не уезжают пачкой при построении индекса. Годится для большого архива, который не хочется оплачивать, не меньше, чем для деликатного.
-
-### Куда уходят запросы
-
-Плагин ходит к провайдеру, которого вы выбрали в настройках, и — только если вы сами их включили — к боту и к коннектору. Своего ключа в нём нет, скрытых адресов тоже: список исчерпывающий.
-
-| Адрес | Когда используется | Что уходит |
-|---|---|---|
-| `api.eltonlabs.org` | провайдер **Elton AI** | текст запроса, найденные фрагменты заметок, аудио вашей реплики для распознавания |
-| `openrouter.ai` | провайдер **OpenRouter** и веб-поиск | то же самое |
-| `api.openai.com` | провайдер **OpenAI** | то же самое |
-| `localhost:11434` | локальная модель (Ollama / LM Studio) | ничего не покидает компьютер |
-| `localhost:5000` | локальный голос Piper | только текст ответа, для озвучки |
-| `api.telegram.org` | только если вы подключили бота | ваши сообщения боту и ответы ассистента |
-| `media.giphy.com` | только гифка ожидания в Telegram, один раз | ничего — просто скачивается картинка |
-| `app.eltonlabs.org` | только если вы включили **коннектор** | ваши сообщения из приложения и ответы ассистента, а также заметки, названия папок и картинки, которые вы открываете в ленте и папках приложения, — всё под сквозным шифром: посредник несёт текст, который не может прочитать, а открытая заметка удаляется с него, как только телефон её получил. Кроме этого — ваш ключ Elton AI, раз в несколько часов: код подключения закрепляется только по действующему ключу, иначе чужое хранилище открывалось бы по придуманным двенадцати знакам. Сам ключ на сервере не хранится |
-| `relay.eltonlabs.org` | то же самое, запасной адрес | то же самое |
-| `base.eltonlabs.org` | только при пополнении баланса из приложения | сумма и ваш ключ, в ответ приходит ссылка на оплату |
-| `api.eltonlabs.org/skills` | только с провайдером Elton AI | ничего не отправляется; скачиваются короткие справки по форматам самого Obsidian, чтобы ассистент писал канбан-доску или Base, которые действительно рисуются |
-
-Elton AI — собственный сервис автора для тех, кому не хочется сначала заводить где-то аккаунт и ключ: один баланс, пополняется из телеграм-бота, без карты у зарубежного провайдера и без отдельной регистрации. Есть бесплатный пробный доступ, чтобы посмотреть, подходит ли вам всё это, — промокод `Подарок`. Сколько стоит, какие модели доступны и как пополнять — на **[eltonlabs.org/elton-ai](https://eltonlabs.org/elton-ai)**. Этим же оплачивается работа над плагином. Любой другой провайдер работает без него, и плагин от этого ничего не теряет.
-
-**Две вещи, которые проверка каталога отмечает у любого такого плагина — говорю прямо.** Плагин запрашивает у Obsidian список файлов хранилища: без этого поиск невозможен в принципе. Но попасть в список — не то же самое, что быть прочитанным: содержимое открывается, только когда оно нужно для ответа, а личные папки не попадают даже в сам список. И он пишет в системный буфер обмена — для кнопок «копировать» под ответом и под результатом автоматизации. Читать буфер он не умеет.
-
-**Ни телеметрии, ни самообновления.** Плагин ничего не собирает о вас, не считает статистику и не отправляет аналитику никуда. Он не докачивает ни код, ни зависимости, ни собственные обновления — новые версии приходят из каталога или из BRAT, как у любого плагина. Справки, упомянутые выше, — это текст для модели, а не код, и свои копии плагин несёт в себе; сервис их только дополняет.
-
-Заметки остаются в вашем хранилище. Провайдеру уходит только текст, нужный для ответа на конкретный вопрос: найденные фрагменты, открытая заметка и заметка с контекстом.
-
-Ключи хранятся в `data.json` внутри папки плагина открытым текстом — так устроены все плагины Obsidian. Не держите ключи в хранилище, которым делитесь публично.
-
-С локальной моделью в сеть не уходит ничего.
 
 ---
 

@@ -21,7 +21,7 @@ const language = {
 
 export default [
   {
-    ignores: ["node_modules/**", "piper-server.js", "test/**"],
+    ignores: ["node_modules/**", "test/**"],
   },
   js.configs.recommended,
   ...obsidianmd.configs.recommended,

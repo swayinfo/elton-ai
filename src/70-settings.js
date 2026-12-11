@@ -57,6 +57,14 @@ class SettingsGroupModal extends Modal {
  *  touch"), so you only face the handful of options that belong to
  *  what you came to do.
  * ========================================================== */
+/** The parts of the «Connections» tab. Their ids are the old tab names, so old links still work. */
+const CONNECTION_PARTS = [
+  { id: "connector", icon: "smartphone", label: () => t("Phone") },
+  { id: "telegram", icon: "send", label: () => "Telegram" },
+  { id: "mcp", icon: "plug-zap", label: () => "MCP" },
+  { id: "apify", icon: "link", label: () => "Apify" },
+];
+
 class AssistantSettingTab extends PluginSettingTab {
   constructor(app, plugin) { super(app, plugin); this.plugin = plugin; this._tab = "home"; }
 
@@ -80,17 +88,22 @@ class AssistantSettingTab extends PluginSettingTab {
        what it held went where it belongs. */
     const TABS = [
       { id: "home", label: t("Home") },
+      { id: "guide", label: t("Guide") },
       { id: "ai", label: t("AI") },
       { id: "voice", label: t("Voice") },
       { id: "access", label: t("Access") },
+      { id: "index", label: t("Index") },
       { id: "scenarios", label: t("Scenarios") },
-      { id: "connector", label: t("Phone") },
-      { id: "telegram", label: t("Telegram") },
+      // Phone, Telegram and MCP were three tabs for one idea — other ways
+      // to reach the assistant. One tab, three parts: eight tabs, not ten.
+      { id: "connections", label: t("Connections") },
     ];
     // Old names still open the right tab — the What's-new window and older
     // links ask for "connection" or "persona".
     const alias = { connection: "ai", persona: "ai", ui: "home", tasks: "scenarios" };
     if (alias[this._tab]) this._tab = alias[this._tab];
+    // The old tab names still lead to their part of «Connections».
+    if (CONNECTION_PARTS.some((x) => x.id === this._tab)) { this._part = this._tab; this._tab = "connections"; }
     if (!TABS.some((x) => x.id === this._tab)) this._tab = "home";
     const bar = c.createDiv({ cls: "oa-set-tabs" });
     let active = null;
@@ -105,12 +118,13 @@ class AssistantSettingTab extends PluginSettingTab {
     const body = c.createDiv({ cls: "oa-set-body" });
     ({
       home: () => this.tabHome(body),
+      guide: () => guideScreen(body, this.plugin, () => this.display()),
+      index: () => indexScreen(body, this.plugin, () => this.display()),
+      connections: () => this.tabConnections(body),
       ai: () => this.tabAI(body),
       voice: () => this.tabVoice(body),
       access: () => this.tabAccess(body),
       scenarios: () => this.tabTasks(body),
-      telegram: () => this.tabTelegram(body),
-      connector: () => this.tabConnector(body),
     })[this._tab]();
 
     if (this._tab === this._drawnTab) back();
@@ -118,6 +132,35 @@ class AssistantSettingTab extends PluginSettingTab {
   }
 
   go(tab) { this._tab = tab; this.display(); }
+
+  /**
+   * Phone, Telegram, MCP: a segmented switch on top, one part below. Each
+   * segment carries a dot that says whether that road is open, so the state
+   * is visible without opening anything.
+   */
+  tabConnections(c) {
+    const s = this.s;
+    if (!CONNECTION_PARTS.some((x) => x.id === this._part)) this._part = "connector";
+    const on = {
+      connector: !!(s.connector && s.connector.enabled),
+      telegram: !!(s.telegram && s.telegram.enabled),
+      mcp: !!(engineOf(s) || (s.mcp && s.mcp.serve)),
+      apify: !!String(s.apifyKey || "").trim(),
+    };
+    const seg = c.createDiv({ cls: "oa-seg", attr: { role: "tablist" } });
+    for (const part of CONNECTION_PARTS) {
+      const b = seg.createEl("button", { cls: "oa-seg-btn" + (part.id === this._part ? " is-on" : ""), attr: { role: "tab", "aria-selected": part.id === this._part ? "true" : "false" } });
+      setIcon(b.createSpan({ cls: "oa-seg-icon" }), part.icon);
+      b.createSpan({ text: part.label() });
+      if (on[part.id]) b.createSpan({ cls: "oa-seg-dot", attr: { "aria-label": t("On") } });
+      b.onclick = () => { if (this._part !== part.id) { this._part = part.id; this.display(); } };
+    }
+    const body = c.createDiv({ cls: "oa-seg-body" });
+    if (this._part === "telegram") this.tabTelegram(body);
+    else if (this._part === "mcp") mcpScreen(body, this.plugin, () => this.display());
+    else if (this._part === "apify") this.tabApify(body);
+    else this.tabConnector(body);
+  }
 
   /* ── home ───────────────────────────────────────────────── */
   tabHome(c) {
@@ -129,9 +172,14 @@ class AssistantSettingTab extends PluginSettingTab {
     hero.createDiv({ cls: "oa-home-sub", text: t("{0} lives in this vault. Here is how it is set up.", s.assistantName || "Elton AI") });
     const acts = hero.createDiv({ cls: "oa-home-acts" });
     const open = acts.createEl("button", { cls: "mod-cta", text: t("Open the assistant") });
-    open.onclick = () => { try { this.app.setting.close(); } catch { /* already closed */ } this.plugin.activateView(); };
+    open.onclick = () => { try { this.app.setting.close(); } catch { /* already closed */ } this.plugin.openPanel(); };
+    const guide = acts.createEl("button", { text: t("Guide") });
+    guide.onclick = () => this.go("guide");
     const tour = acts.createEl("button", { text: t("Welcome tour") });
     tour.onclick = () => new OnboardingModal(this.app, this.plugin).open();
+
+    // A newer release, when there is one: the first thing on the page.
+    updateCard(c, this.plugin);
 
     /* The state of everything, one line each, with the button that fixes it.
        Someone opening settings usually came to check one of these four. */
@@ -154,7 +202,10 @@ class AssistantSettingTab extends PluginSettingTab {
       hasKey, hasKey ? t("Change") : t("Connect"), "ai");
     if (hasKey && s.provider === "obsimind" && this.plugin.spend) {
       this.plugin.spend.readBalance().then((b) => {
-        if (b != null) aiState.setText(`${t(p.label)} · ${s.models[s.provider] || p.model} · ${Math.round(b)} ₽`);
+        if (b == null) return;
+        const un = this.plugin.spend.account && this.plugin.spend.account.unlim;
+        aiState.setText(`${t(p.label)} · ${s.models[s.provider] || p.model} · ` +
+          (un ? t("Unlimited until {0}", billingDay(un.until)) : `${Math.round(b)} ₽`));
       }).catch(() => {});
     }
 
@@ -174,11 +225,29 @@ class AssistantSettingTab extends PluginSettingTab {
         phone.setText(n ? t("On · {0} devices connected", n) : t("On · no phone connected yet"));
       }).catch(() => phone.setText(t("On")));
     }
+    const ix = row("brain", t("Search by meaning"), s.semanticSearch ? t("On · counting…") : t("Off — only by words"),
+      s.semanticSearch ? true : null, t("Open"), "index");
+    if (s.semanticSearch) {
+      Promise.all([this.plugin.vault.indexSize(), this.plugin.vault.pendingCount()]).then(([n, w]) => {
+        ix.setText(w ? t("{0} in the index · {1} waiting", n, w) : t("{0} in the index · up to date", n));
+      }).catch(() => ix.setText(t("On")));
+    }
     const tg = s.telegram || {};
     row("send", "Telegram", tg.enabled ? t("The bot answers") : t("Off"), tg.enabled ? true : null, tg.enabled ? t("Open") : t("Set up"), "telegram");
     const sc = (s.scenarios || []).filter((x) => x.enabled).length;
     const au = (s.automations || []).filter((x) => x.enabled).length;
     row("wand-2", t("Scenarios"), t("{0} phrases, {1} on a schedule", sc, au), null, t("Open"), "scenarios");
+
+    // The account: Unlimited and top-ups, right where the balance is seen.
+    if (hasKey && s.provider === "obsimind") {
+      if (this._acct) this._acct.stop();
+      this._acct = accountCard(c, this.plugin, () => {
+        const un = this.plugin.spend.account && this.plugin.spend.account.unlim;
+        const b = this.plugin.spend.balance;
+        aiState.setText(`${t(p.label)} · ${s.models[s.provider] || p.model} · ` +
+          (un ? t("Unlimited until {0}", billingDay(un.until)) : `${Math.round(b)} ₽`));
+      });
+    }
 
     /* The panel: three choices about where and how it opens — all that was
        left of the Interface tab once the obvious switches went. */
@@ -200,6 +269,16 @@ class AssistantSettingTab extends PluginSettingTab {
       });
     new Setting(c).setName(t("Open on startup"))
       .addToggle((x) => x.setValue(s.openOnStartup).onChange(async (v) => { s.openOnStartup = v; await this.plugin.saveSettings(); }));
+    const upd = new Setting(c)
+      .setName(t("Tell me when an update is out"))
+      .setDesc(t("Looks at the latest release twice a day and says so — no need to check Community plugins by hand."))
+      .addToggle((x) => x.setValue(s.updateCheck !== false).onChange(async (v) => { s.updateCheck = v; await this.plugin.saveSettings(); }));
+    upd.addButton((b) => b.setButtonText(t("Check now")).onClick(async () => {
+      b.setDisabled(true).setButtonText(t("Checking…"));
+      const m = await this.plugin.updates.check({ force: true }).catch(() => null);
+      b.setDisabled(false).setButtonText(t("Check now"));
+      upd.setDesc(m ? t("Update available: {0}", m.version) : t("Elton AI {0} is the latest version.", this.plugin.manifest.version));
+    }));
     new Setting(c)
       .setName(t("Language"))
       .addDropdown((d) => {
@@ -243,6 +322,23 @@ class AssistantSettingTab extends PluginSettingTab {
     this.tabConnection(c);
     new Setting(c).setName(t("The assistant")).setHeading();
     this.tabPersona(c);
+
+    /* Conversations: out of «Advanced» in 5.0. People asked where their
+       conversations go, and the history button only lists what is saved. */
+    new Setting(c).setName(t("Conversations")).setHeading();
+    new Setting(c)
+      .setName(t("Save conversations"))
+      .setDesc(t("Each conversation becomes a note — the history button in the panel lists them, and any one can be opened and carried on. Off, a conversation is gone when you close the panel."))
+      .addToggle((x) => x.setValue(s.saveConversations).onChange(async (v) => { s.saveConversations = v; await this.plugin.saveSettings(); this.display(); }));
+    if (s.saveConversations) {
+      this.folderField(
+        new Setting(c).setName(t("Conversations folder"))
+          .setDesc(t("One note per conversation, named after the assistant and the time. Empty means a folder called «{0}», created the first time something is saved.", t("Assistant conversations"))),
+        () => s.conversationFolder,
+        async (v) => { s.conversationFolder = v.trim().replace(/^\/+|\/+$/g, ""); await this.plugin.saveSettings(); },
+        t("Assistant conversations"));
+    }
+
     this.advanced(c, "ai", (a) => {
       new Setting(a)
         .setName(t("Show what it cost"))
@@ -250,18 +346,6 @@ class AssistantSettingTab extends PluginSettingTab {
         .addToggle((x) => x.setValue(s.showCost).onChange(async (v) => { s.showCost = v; await this.plugin.saveSettings(); this.display(); }));
       if (s.showCost && this.plugin.spend) {
         a.createDiv({ cls: "oa-index-status", text: t("Spent this session") + ": " + this.plugin.spend.sessionLine() });
-      }
-      new Setting(a)
-        .setName(t("Save conversations"))
-        .setDesc(t("Off, nothing is written down and a conversation is gone when you close the panel. On, each one becomes a note you can search and link to."))
-        .addToggle((x) => x.setValue(s.saveConversations).onChange(async (v) => { s.saveConversations = v; await this.plugin.saveSettings(); this.display(); }));
-      if (s.saveConversations) {
-        this.folderField(
-          new Setting(a).setName(t("Conversations folder"))
-            .setDesc(t("One note per conversation, named after the assistant and the time. Empty means a folder called «{0}», created the first time something is saved.", t("Assistant conversations"))),
-          () => s.conversationFolder,
-          async (v) => { s.conversationFolder = v.trim().replace(/^\/+|\/+$/g, ""); await this.plugin.saveSettings(); },
-          "Conversations");
       }
     });
   }
@@ -344,7 +428,10 @@ class AssistantSettingTab extends PluginSettingTab {
       build: (m) => this.groupSearch(m),
     });
 
-    this.advanced(c, "access", (a) => {
+    /* The three cards cover what people choose. The fold stays only for
+       someone already using it — a hand-made mix or «confirm every edit» —
+       so they can still see and undo it; everyone else never meets it. */
+    if (accessPreset(s) === "custom" || s.confirmEveryEdit) this.advanced(c, "access", (a) => {
       a.createDiv({ cls: "oa-hint", text: t("Each permission on its own, for when none of the three levels fits.") });
       const tog = (name, key, desc) => new Setting(a).setName(name).setDesc(desc || "")
         .addToggle((x) => x.setValue(!!s[key]).onChange(async (v) => { s[key] = v; await this.plugin.saveSettings(); this.display(); }));
@@ -354,25 +441,6 @@ class AssistantSettingTab extends PluginSettingTab {
       tog(t("Delete notes"), "canDelete", t("Even with this on, every deletion stops and waits for you to confirm from the keyboard. It can never delete anything on its own."));
       tog(t("Manage tabs and windows"), "canControlUI", t("Let it open notes beside each other, open web pages inside the vault and close tabs you're done with."));
       tog(t("Confirm every edit"), "confirmEveryEdit", t("Ask before writing anything, not just before deleting. Safer, slower."));
-      new Setting(a)
-        .setName(t("Where it may work"))
-        .setDesc(t("A narrower question than privacy: which part of the vault it works in day to day. Private folders stay hidden whatever you choose here."))
-        .addDropdown((d) => {
-          d.addOption("all", t("Whole vault"));
-          d.addOption("include", t("Only these folders"));
-          d.addOption("exclude", t("Everything except these folders"));
-          d.setValue(s.scopeMode).onChange(async (v) => {
-            s.scopeMode = v; await this.plugin.saveSettings();
-            V.index = null; V._map = null;
-            this.display();
-          });
-        });
-      if (s.scopeMode !== "all") {
-        folderChips(a, this.app,
-          () => V.scopeList(),
-          async (list) => { s.scopeFolders = list.join("\n"); await this.plugin.saveSettings(); V.index = null; V._map = null; },
-          t("No folders chosen."));
-      }
     });
   }
 
@@ -383,7 +451,7 @@ class AssistantSettingTab extends PluginSettingTab {
     if (!J) return;
     const items = (await J.listShown(12)) || [];
     if (!items.length) { box.createDiv({ cls: "oa-journal-empty", text: t("Nothing changed yet.") }); return; }
-    const where = { connector: t("from the phone"), telegram: t("in Telegram"), panel: t("on this computer") };
+    const where = { connector: t("from the phone"), telegram: t("in Telegram"), panel: t("on this computer"), mcp: t("by an agent over MCP") };
     for (const e of items) {
       const r = box.createDiv({ cls: "oa-jr" + (e.undone ? " is-undone" : "") });
       const b = r.createDiv({ cls: "oa-jr-body" });
@@ -407,7 +475,7 @@ class AssistantSettingTab extends PluginSettingTab {
           insist = true;
           un.disabled = false;
           un.setText(t("Delete it anyway"));
-          un.addClass("mod-warning");
+          un.addClass("mod-warning", "oa-danger");
           new Notice(res.text, 6000);
           return;
         }
@@ -569,7 +637,10 @@ class AssistantSettingTab extends PluginSettingTab {
 
     if (list.length) {
       setting.addDropdown((d) => {
-        for (const m of list) d.addOption(m.id, m.note ? `${m.id} — ${t(m.note)}` : m.id);
+        // With Unlimited on, the models it covers say so right in the list.
+        const unl = s.provider === "obsimind" && this.plugin.spend && this.plugin.spend.account && this.plugin.spend.account.unlim;
+        const tag = (id) => (unl && UNLIM.free.includes(id) ? " · ♾ " + t("no meter with Unlimited") : "");
+        for (const m of list) d.addOption(m.id, (m.note ? `${m.id} — ${t(m.note)}` : m.id) + tag(m.id));
         // A model saved before this list existed, or typed by hand, must not
         // silently turn into something else just because it is not on it.
         if (current && !known) d.addOption(current, `${current} — ${t("your own")}`);
@@ -737,17 +808,10 @@ class AssistantSettingTab extends PluginSettingTab {
       .setName(t("Speech engine"))
       .addDropdown((d) => {
         d.addOption("cloud", t("Cloud voice (best quality, costs tokens)"));
-        d.addOption("piper", t("Piper (local, natural sounding)"));
         d.addOption("system", t("System voice (free, offline)"));
         d.setValue(s.ttsEngine).onChange(async (v) => { s.ttsEngine = v; await this.plugin.saveSettings(); this.display(); });
       });
 
-    if (s.ttsEngine === "piper") {
-      new Setting(c)
-        .setName(t("Piper server address"))
-        .setDesc(t("Piper runs as a small local HTTP server. Leave the default unless you changed the port."))
-        .addText((tx) => tx.setValue(s.piperUrl).onChange(async (v) => { s.piperUrl = v.trim(); await this.plugin.saveSettings(); }));
-    }
     if (s.ttsEngine === "cloud") {
       // Only the voices this provider's speech engine accepts. Offering the
       // full list across vendors is how a valid-looking choice ends up
@@ -794,13 +858,6 @@ class AssistantSettingTab extends PluginSettingTab {
           s.allowInterrupt = v; await this.plugin.saveSettings(); this.plugin.refreshViews(); this.display();
         }));
 
-      if (s.allowInterrupt) {
-        new Setting(a)
-          .setName(t("Interrupt sensitivity"))
-          .setDesc(t("Lower means it gives up the floor sooner. Raise it if background noise keeps cutting it off."))
-          .addSlider((sl) => sl.setLimits(3, 25, 1).setValue(s.interruptSensitivity).setDynamicTooltip()
-            .onChange(async (v) => { s.interruptSensitivity = v; await this.plugin.saveSettings(); }));
-      }
 
       new Setting(a)
         .setName(t("Sound while you wait"))
@@ -822,12 +879,6 @@ class AssistantSettingTab extends PluginSettingTab {
             window.setTimeout(() => this.plugin.ambience.stop(), 2400);
           }));
 
-        this.fileField(
-          new Setting(a).setName(t("Your own waiting sound"))
-            .setDesc(t("A .wav from your vault. Leave empty for the built-in sound. Short clips work best — it repeats every few seconds.")),
-          () => s.waitingSoundFile,
-          async (v) => { s.waitingSoundFile = v; await this.plugin.saveSettings(); },
-          "wav", "");
       }
 
     });
@@ -921,124 +972,6 @@ class AssistantSettingTab extends PluginSettingTab {
    */
   section(c, text) {
     c.createDiv({ cls: "oa-sec", text });
-  }
-
-  /** A fold that lives inside a group window and never touches the page. */
-  groupFold(c, key, build) {
-    this._openAdv = this._openAdv || {};
-    const open = !!this._openAdv[key];
-    const box = c.createDiv({ cls: "oa-adv" + (open ? " is-open" : "") });
-    const head = box.createEl("button", { cls: "oa-adv-head" });
-    head.createSpan({ cls: "oa-adv-caret", text: "›" });
-    head.createSpan({ text: t("Advanced") });
-    head.onclick = () => { this._openAdv[key] = !this._openAdv[key]; this.redrawGroup(); };
-    if (open) build(box.createDiv({ cls: "oa-adv-body" }));
-  }
-
-  /* ── group: what it may do ──────────────────────────────── */
-  groupPermissions(c) {
-    const s = this.s;
-    c.createDiv({ cls: "oa-note", text: t("A switched-off permission is not an instruction the assistant is asked to respect — the tool simply stops existing for it. It cannot be talked into using one.") });
-
-    this.section(c, t("Notes"));
-    new Setting(c).setName(t("Read notes"))
-      .setDesc(t("Search and read. Without this it can only chat — it won't see your vault at all."))
-      .addToggle((x) => x.setValue(s.canRead).onChange(async (v) => { s.canRead = v; await this.plugin.saveSettings(); }));
-    new Setting(c).setName(t("Create notes"))
-      .addToggle((x) => x.setValue(s.canCreate).onChange(async (v) => { s.canCreate = v; await this.plugin.saveSettings(); }));
-    new Setting(c).setName(t("Edit notes"))
-      .setDesc(t("Change existing notes. Every edit is backed up first, so \"undo that\" always works."))
-      .addToggle((x) => x.setValue(s.canEdit).onChange(async (v) => { s.canEdit = v; await this.plugin.saveSettings(); }));
-    new Setting(c).setName(t("Delete notes"))
-      .setDesc(t("Even with this on, every deletion stops and waits for you to confirm from the keyboard. It can never delete anything on its own."))
-      .addToggle((x) => x.setValue(s.canDelete).onChange(async (v) => { s.canDelete = v; await this.plugin.saveSettings(); }));
-    new Setting(c).setName(t("Confirm every edit"))
-      .setDesc(t("Ask before writing anything, not just before deleting. Safer, slower."))
-      .addToggle((x) => x.setValue(s.confirmEveryEdit).onChange(async (v) => { s.confirmEveryEdit = v; await this.plugin.saveSettings(); }));
-
-    this.section(c, t("Your screen"));
-    new Setting(c).setName(t("Manage tabs and windows"))
-      .setDesc(t("Let it open notes beside each other, open web pages inside the vault and close tabs you're done with. It never touches its own panel, and closing several at once still asks you."))
-      .addToggle((x) => x.setValue(s.canControlUI).onChange(async (v) => {
-        s.canControlUI = v; await this.plugin.saveSettings(); this.redrawGroup();
-      }));
-
-    // The web page part quietly changes behaviour when the core plugin is off
-    // — better said here than discovered when a tab opens somewhere else.
-    const ip = this.app.internalPlugins;
-    const wv = ip && ip.getPluginById ? ip.getPluginById("webviewer") : null;
-    if (s.canControlUI && (!wv || !wv.enabled)) {
-      const box = c.createDiv({ cls: "oa-note" });
-      box.createDiv({ cls: "oa-note-title", text: t("Web viewer is switched off") });
-      box.createDiv({ text: t("Pages will open in your system browser instead. Turn on the core plugin «Web viewer» to have them open inside the vault.") });
-    }
-
-    /* Privacy, said plainly and given its own place.
-       "Where it may work" is a scope with three modes that exclude each other,
-       so it cannot answer "work everywhere except my medical notes". This can,
-       it is checked before anything else reads a note, and it is worded as
-       what people actually come looking for. */
-    this.section(c, t("Private folders"));
-    const warn = c.createDiv({ cls: "oa-warn" });
-    warn.setText(t("⚠ Answering a question sends parts of your notes to your AI provider. Anything in the folders below is never read, never searched, never indexed and never sent — even when it is the note open on your screen. This is the place for medical records, finances, passwords, other people's information, anything under an agreement."));
-
-    new Setting(c)
-      .setDesc(t("One folder per line, relative to the vault root. Subfolders are covered too."))
-      .addTextArea((tx) => {
-        tx.inputEl.rows = 4;
-        // Translated like everything else: an example folder is only an
-        // example if it is written in a language the reader uses.
-        tx.setPlaceholder(t("2. Areas/Health") + "\n" + t("3. Resources/Finances"))
-          .setValue(s.privateFolders || "")
-          .onChange(async (v) => {
-            s.privateFolders = v;
-            await this.plugin.saveSettings();
-            // Both caches contain material from folders that just became
-            // private, so both have to go.
-            this.plugin.vault.index = null;
-            this.plugin.vault._map = null;
-          });
-      });
-
-    const hidden = this.plugin.vault.privateList();
-    if (hidden.length) {
-      let n = 0;
-      try { n = this.app.vault.getMarkdownFiles().filter((f) => this.plugin.vault.isPrivate(f.path)).length; } catch { n = 0; }
-      c.createDiv({ cls: "oa-note", text: (n === 1 ? t("1 note is hidden from the assistant right now.") : t("{0} notes are hidden from the assistant right now.", n)) });
-    }
-
-    this.section(c, t("Where it may work"));
-    new Setting(c)
-      .setDesc(t("A narrower question than privacy: which part of the vault it works in day to day. Private folders stay hidden whatever you choose here."))
-      .addDropdown((d) => {
-        d.addOption("all", t("Whole vault"));
-        d.addOption("include", t("Only these folders"));
-        d.addOption("exclude", t("Everything except these folders"));
-        d.setValue(s.scopeMode).onChange(async (v) => {
-          s.scopeMode = v;
-          await this.plugin.saveSettings();
-          this.plugin.vault.index = null;   // scope changed → the index is stale
-          this.plugin.vault._map = null;
-          this.redrawGroup();
-        });
-      });
-
-    if (s.scopeMode !== "all") {
-      new Setting(c)
-        .setName(t("Folders"))
-        .setDesc(t("One path per line, relative to the vault root."))
-        .addTextArea((tx) => {
-          tx.inputEl.rows = 5;
-          tx.setPlaceholder("Projects")
-            .setValue(s.scopeFolders)
-            .onChange(async (v) => {
-              s.scopeFolders = v;
-              await this.plugin.saveSettings();
-              this.plugin.vault.index = null;
-              this.plugin.vault._map = null;
-            });
-        });
-    }
   }
 
   /* ── group: where things live ───────────────────────────── */
@@ -1165,36 +1098,18 @@ class AssistantSettingTab extends PluginSettingTab {
   groupSearch(c) {
     const s = this.s;
 
-    /* Order follows what people come here to do.
-       Meaning-based search is the thing with a switch, a cost and a button
-       that does work; the web is one toggle; the model name and the index file
-       are typed once and never again. The old order was the reverse of that,
-       so the button that actually does something sat at the bottom of a
-       scrolling window. */
+    /* Search by meaning moved out in 5.0: it is the one part with a cost, a
+       wait and a button, and four clicks deep was too far for it. What is
+       left here points at it, so nobody who knew the old way gets lost. */
     this.section(c, t("In your notes"));
-
     c.createDiv({ cls: "oa-note", text: t("Word search is always on: it builds itself from your vault in a second, costs nothing and needs no key.") });
-
     new Setting(c)
-      .setName(t("Also search by meaning"))
-      .setDesc(t("Finds notes that say the same thing in different words."))
-      .addToggle((x) => x.setValue(s.semanticSearch).onChange(async (v) => {
-        s.semanticSearch = v; await this.plugin.saveSettings(); this.redrawGroup();
+      .setName(t("Search by meaning"))
+      .setDesc(s.semanticSearch ? t("On. The index, its button and its settings have a tab of their own now.") : t("Off. Switch it on, and the index itself, on the Index tab."))
+      .addButton((b) => b.setButtonText(t("Open the index")).setCta().onClick(() => {
+        if (this._group) this._group.close();
+        this.go("index");
       }));
-
-    if (s.semanticSearch) {
-      /* What this actually is, before the button that does it.
-         "Embeddings" is a word people switch on without knowing that it sends
-         every note in the vault to a provider, one by one, and costs money
-         doing it. Both of those are worth knowing beforehand. */
-      const box = c.createDiv({ cls: "oa-explain" });
-      box.createDiv({ cls: "oa-explain-title", text: t("What indexing does, in plain words") });
-      box.createDiv({ text: t("Word search only finds notes containing the words you typed. Ask about «burnout» and a note that says «I have nothing left in the tank» will not come up, though it is exactly what you meant.") });
-      box.createDiv({ text: t("Indexing fixes that. Each note is sent once to your provider, which returns a long list of numbers describing what the note is about — its meaning, expressed as coordinates. That list is kept in a file inside your vault. When you ask something, your question is turned into the same kind of numbers and compared against them, so notes about the same thing come up whatever words they use.") });
-      box.createDiv({ text: t("Two things to know: the pass costs tokens, roughly a small fraction of a cent per note, and it happens once per note — only notes you change afterwards are done again. And the text of every note that gets indexed is sent to your provider, which is why private folders are excluded from it and why you can leave more folders out below.") });
-
-      this.indexPanel(c);
-    }
 
     this.section(c, t("Outside your notes"));
 
@@ -1203,137 +1118,66 @@ class AssistantSettingTab extends PluginSettingTab {
     const webCapable = s.provider === "obsimind" || s.provider === "openrouter";
     if (!webCapable) {
       c.createDiv({ cls: "oa-note", text: t("Only Elton AI and OpenRouter can search the web. Switch to one of them on the Connection tab to turn this on.") });
-    } else {
-      new Setting(c)
-        .setName(t("Search the web"))
-        .setDesc(t("Let the assistant look things up online — news, facts, anything outside your vault. Answers are still grounded in your notes first."))
-        .addToggle((x) => x.setValue(s.webSearch).onChange(async (v) => {
-          s.webSearch = v; await this.plugin.saveSettings(); this.redrawGroup();
-        }));
-      if (s.webSearch) {
-        new Setting(c)
-          .setName(t("How many results"))
-          .setDesc(t("More results mean a fuller answer and a slightly higher cost per search."))
-          .addSlider((sl) => sl.setLimits(1, 10, 1).setValue(s.webSearchResults).setDynamicTooltip()
-            .onChange(async (v) => { s.webSearchResults = v; await this.plugin.saveSettings(); }));
-      }
+      return;
     }
-
-    if (!s.semanticSearch) return;
-
-    this.section(c, t("Left out of the index"));
     new Setting(c)
-      .setDesc(t("Folders that are not indexed. The assistant can still open these notes when you ask for one by name — they are just never sent away in bulk. Private folders are already excluded and do not need repeating here."))
-      .addTextArea((tx) => {
-        tx.inputEl.rows = 3;
-        tx.setPlaceholder(t("4. Archive") + "\n" + t("2. Areas/Journals"))
-          .setValue(s.noIndexFolders || "")
-          .onChange(async (v) => { s.noIndexFolders = v; await this.plugin.saveSettings(); });
-      });
-
-    this.groupFold(c, "embeddings", (a) => {
-      new Setting(a).setName(t("Embedding model"))
-        .addText((tx) => tx.setValue(s.embedModel).onChange(async (v) => { s.embedModel = v.trim(); await this.plugin.saveSettings(); }));
-
-      this.fileField(
-        new Setting(a).setName(t("Index file"))
-          .setDesc(t("Already have an index from another script? Point at its .json and it gets reused — no re-indexing, no tokens spent. Leave empty to keep a private one.")),
-        () => s.embedIndexPath,
-        async (v) => {
-          s.embedIndexPath = v;
-          this.plugin.vault._emb = null;      // different file, different vectors
-          await this.plugin.saveSettings();
-          if (v && !(await this.plugin.vault.indexSize(v))) new Notice(t("That file isn't a usable index"));
-        },
-        "json", "Embedding/embeddings-cache.json");
-
-      // A borrowed index is only ever added to, never rewritten.
-      if (this.plugin.vault.indexIsBorrowed) {
-        const why = a.createDiv({ cls: "oa-note" });
-        why.createDiv({ cls: "oa-note-title", text: t("This index belongs to another tool") });
-        why.createDiv({ text: t("Updating adds only notes it hasn't seen — nothing existing is rewritten or deleted, so whatever maintains this file keeps working.") });
-      }
-    });
-  }
-
-  /**
-   * The index: what is in it, what is waiting, and the button, in one card.
-   *
-   * The state and the action belong together. Split apart — a status line at
-   * the top of a window, its button at the bottom past everything else — you
-   * have to remember one to make sense of the other.
-   */
-  /** Выключатель напоминания. Стоит рядом с индексом, к которому относится. */
-  indexRemindToggle(c) {
-    const s = this.s;
-    new Setting(c)
-      .setName(t("Remind me to update it"))
-      .setDesc(t("Once a week, if notes have piled up outside the index. A line in the corner, nothing more."))
-      .addToggle((x) => x.setValue(!!s.indexRemind).onChange(async (v) => {
-        s.indexRemind = v;
-        await this.plugin.saveSettings();
+      .setName(t("Search the web"))
+      .setDesc(t("Let the assistant look things up online — news, facts, anything outside your vault. Answers are still grounded in your notes first."))
+      .addToggle((x) => x.setValue(s.webSearch).onChange(async (v) => {
+        s.webSearch = v; await this.plugin.saveSettings(); this.redrawGroup();
       }));
   }
 
-  indexPanel(c) {
-    const R = this.plugin.index;
-    const V = this.plugin.vault;
+  /** Connections → Apify: the one key behind video and article links. */
+  tabApify(c) {
+    const root = c.createDiv({ cls: "oa-ix" });
+    const head = root.createDiv({ cls: "oa-ix-head" });
+    setIcon(head.createDiv({ cls: "oa-ix-mark" }), "link");
+    const ht = head.createDiv({ cls: "oa-ix-headtext" });
+    ht.createDiv({ cls: "oa-ix-title", text: t("Videos and articles by link") });
+    ht.createDiv({ cls: "oa-ix-sub", text: t("Send a link in the chat — get the gist. Apify reads YouTube subtitles and pages that only open in a browser.") });
+    this.youtubeKey(root);
+  }
+
+  /**
+   * YouTube links: one key, three steps written out, a button that checks it.
+   * The person brings their own Apify key — the free plan's monthly credit
+   * covers plenty of videos, and nothing goes through us.
+   */
+  youtubeKey(c) {
     const s = this.s;
-    const panel = c.createDiv({ cls: "oa-index" });
-    const left = panel.createDiv({ cls: "oa-index-text" });
-    const status = left.createDiv({ cls: "oa-index-status" });
-    const detail = left.createDiv({ cls: "oa-index-detail" });
-    const action = panel.createDiv({ cls: "oa-index-action" });
-    const problem = c.createDiv({ cls: "oa-index-problem is-hidden" });
-    const btn = action.createEl("button", { cls: "mod-cta" });
-
-    const showProblem = (text) => {
-      problem.setText(text || "");
-      problem.toggleClass("is-hidden", !text);
-    };
-
-    new Setting(c)
-      .setName(t("Keep it up to date by itself"))
-      .setDesc(t("A note you write or change is added a minute after you stop typing; renamed and deleted notes are followed too. Starts once the first pass is done."))
-      .addToggle((x) => x.setValue(s.autoIndex !== false).onChange(async (v) => { s.autoIndex = v; await this.plugin.saveSettings(); }));
-    this.indexRemindToggle(c);
-
-    const refresh = async () => {
-      if (R.running) {
-        status.setText(R.total ? t("Indexing… {0}/{1}", R.done, R.total) : t("Indexing…"));
-        detail.setText(t("It carries on in the background — this window can be closed. Stopped or interrupted, it picks up where it left off."));
-        btn.setText(t("Stop"));
-        btn.removeAttribute("disabled");
-        return;
+    const has = !!String(s.apifyKey || "").trim();
+    const set = new Setting(c)
+      .setName(this._tab === "connections" ? t("Apify key") : t("Videos and articles by link"))
+      .setDesc(has
+        ? t("On. Send a link to a YouTube video or an article and get the gist — videos with clickable time codes.")
+        : t("Articles by link already work. For YouTube videos — and pages that need a browser — add a free Apify key: sign up at apify.com, open Settings → API & Integrations, copy the token and paste it here."));
+    set.addText((tx) => {
+      tx.inputEl.type = "password";
+      tx.setPlaceholder(t("Paste the Apify token")).setValue(s.apifyKey || "").onChange(async (v) => {
+        s.apifyKey = v.trim(); await this.plugin.saveSettings();
+      });
+      // The segment's dot and the button follow the key once the field is left.
+      tx.inputEl.addEventListener("change", () => this.redrawHere());
+    });
+    set.addButton((b) => b.setButtonText(has ? t("Check") : t("Get a key")).onClick(async () => {
+      const key = String(s.apifyKey || "").trim();
+      if (!key) { window.open(APIFY_KEY_PAGE); return; }
+      b.setDisabled(true);
+      try {
+        const r = await requestUrl({ url: "https://api.apify.com/v2/users/me", headers: { Authorization: "Bearer " + key }, throw: false });
+        new Notice(r.status === 200 ? t("The Apify key works.") : t("Apify did not accept this key — copy it again, without spaces."));
+      } catch {
+        new Notice(t("Could not reach Apify. Check the internet connection."));
       }
-      const n = await V.indexSize();
-      const est = await V.indexEstimate();
-      const pending = est.notes;
-      status.setText(n ? t("{0} notes in the index", n) : t("Nothing indexed yet"));
-      // Says what the number means. "48 waiting" without this reads as a
-      // failure rather than as notes written since the last pass.
-      detail.setText(!pending ? t("Everything in your vault is in it.")
-        : n ? t("{0} waiting: notes written or changed since the last pass.", pending)
-          : t("{0} notes · about {1} min. Done once; after that only the notes you change.", pending, est.minutes));
-      // The label answers the question the button raises — how much is left.
-      btn.setText(pending ? t("Index {0} new notes", pending) : t("Everything is indexed"));
-      btn.toggleAttribute("disabled", !pending);
-      const r = R.last;
-      if (r && r.saveError) showProblem(t("The index could not be saved: {0}", r.error));
-      else if (r && r.failed) {
-        showProblem(r.embedded
-          ? t("{0} notes could not be indexed. The provider said: {1}", r.failed, r.error)
-          : t("Nothing could be indexed — every request was refused. The provider said: {0}. Check the embedding model and your key on the Connection tab.", r.error));
-      } else showProblem("");
-    };
-    refresh();
-    const off = R.on(() => { if (!panel.isConnected) { off(); return; } refresh(); });
+      b.setDisabled(false);
+      this.redrawHere();
+    }));
+  }
 
-    btn.onclick = () => {
-      if (R.running) { R.stop(); return; }
-      showProblem("");
-      R.run();
-    };
+  /** Redraw where the setting lives: its window, or the tab itself. */
+  redrawHere() {
+    if (this._group) this.redrawGroup(); else this.display();
   }
 
   /**
@@ -1686,7 +1530,7 @@ class AssistantSettingTab extends PluginSettingTab {
       const foot = devBox.createDiv({ cls: "oa-cn-dev-foot" });
       foot.createEl("button", { text: t("Refresh the list") }).onclick = () => drawDevices();
       if (list.length) {
-        const all = foot.createEl("button", { cls: "mod-warning", text: t("Disconnect all") });
+        const all = foot.createEl("button", { cls: "mod-warning oa-danger", text: t("Disconnect all") });
         let armed = false;
         all.onclick = async () => {
           if (!armed) { armed = true; all.setText(t("Disconnect all — press again")); return; }
@@ -1743,7 +1587,9 @@ class AssistantSettingTab extends PluginSettingTab {
             paintQuick(r.token);
             drawDevices();
           } catch (e) {
-            new Notice(t("Could not create the key: {0}", (e && e.message) || String(e)), 8000);
+            const why = String((e && e.message) || e);
+            // A bare status code means nothing to anyone; the bridge knows the words.
+            new Notice(t("Could not create the key: {0}", /^[0-9]{3}$/.test(why) ? ConnectorBridge.errorText(why) : why), 12000);
           } finally { x.setDisabled(false); }
         }))
         .addButton((x) => x.setButtonText(t("Revoke")).setWarning().onClick(async () => {
@@ -1851,7 +1697,7 @@ class AssistantSettingTab extends PluginSettingTab {
       .setDesc(t("From BotFather. It is a password — anyone holding it can talk to your bot."))
       .addText((tx) => {
         tx.inputEl.type = "password";
-        tx.setPlaceholder("8123456789:AAH…").setValue(tg.token || "")
+        tx.setPlaceholder(t("Paste the token from BotFather")).setValue(tg.token || "")
           .onChange(async (v) => { tg.token = v.trim(); await this.plugin.saveSettings(); });
       });
 

@@ -413,11 +413,7 @@ const RU = {
     "Проговаривать ответы вслух. Выключите — останется только текст.",
   "Speech engine": "Движок озвучки",
   "System voice (free, offline)": "Системный голос (бесплатно, офлайн)",
-  "Piper (local, natural sounding)": "Piper (локально, живой голос)",
   "Cloud voice (best quality, costs tokens)": "Облачный голос (лучшее качество, тратит токены)",
-  "Piper server address": "Адрес сервера Piper",
-  "Piper runs as a small local HTTP server. Leave the default unless you changed the port.":
-    "Piper работает как маленький локальный HTTP-сервер. Оставьте как есть, если не меняли порт.",
   "Cloud voice": "Облачный голос",
   "Voices your provider offers. Puck is lively and reads Russian well.":
     "Голоса, которые даёт ваш провайдер. Puck живой и хорошо читает по-русски.",
@@ -660,7 +656,7 @@ const RU = {
   "At your service": "К вашим услугам",
   "Switch to text": "Перейти в текстовый режим",
   "Switch to voice": "Перейти в голосовой режим",
-  "Type a message…": "Напишите сообщение…",
+  "Type a message…": "Сообщение…",
   "Send": "Отправить",
   "Dictate": "Надиктовать",
   "Copy": "Копировать",
@@ -1152,8 +1148,8 @@ function t(s, ...args) {
 const PROVIDERS = {
   // fixedBase: the address is part of the service, not a user setting, so it
   // is never shown in the settings UI.
-  obsimind:   { label: "Elton AI", needsKey: true,  base: "https://api.eltonlabs.org", model: "anthropic/claude-sonnet-4.5", proxyHeader: true, fixedBase: true },
-  openrouter: { label: "OpenRouter",  needsKey: true,  base: "https://openrouter.ai/api/v1", model: "anthropic/claude-sonnet-4.5" },
+  obsimind:   { label: "Elton AI", needsKey: true,  base: "https://api.eltonlabs.org", model: "anthropic/claude-sonnet-5.5", proxyHeader: true, fixedBase: true },
+  openrouter: { label: "OpenRouter",  needsKey: true,  base: "https://openrouter.ai/api/v1", model: "anthropic/claude-sonnet-5.5" },
   // qwen2.5:3b rather than a reasoning model like qwen3: on a laptop GPU the
   // thinking pass costs 15-20s per turn before a word is spoken, which is
   // fatal for a voice assistant. This one answers and calls tools in under a
@@ -1181,21 +1177,26 @@ const PROVIDERS = {
    English speaker opening the model picker met a dropdown half in Cyrillic. */
 const MODEL_CATALOG = {
   // Elton AI and OpenRouter share an upstream, so they share a list.
+  /* Checked on 2026-12-11 through the proxy, one tool-calling request each:
+     every one called the tool. Seconds: haiku-5.5 0.8, gpt-5.6-luna 0.7,
+     gpt-5.6-terra 0.8, deepseek-v4.1-flash 0.9, sonnet-5.5 1.3,
+     gemini-3.8-flash 2.6, opus-5.5 2.7, gemini-3.1-pro 4.2. */
   obsimind: [
-    { id: "anthropic/claude-sonnet-4.6", note: "clever, the best balance" },
-    { id: "anthropic/claude-sonnet-4.5", note: "proven, a little cheaper" },
-    { id: "anthropic/claude-haiku-4.5", note: "quick and cheap" },
-    { id: "openai/gpt-5.5", note: "clever" },
-    { id: "openai/gpt-4.1-mini", note: "quick and cheap" },
-    { id: "google/gemini-3.5-flash", note: "the fastest" },
-    { id: "google/gemini-2.5-pro", note: "room for a lot of context" },
-    { id: "deepseek/deepseek-chat", note: "the cheapest" },
+    { id: "anthropic/claude-sonnet-5.5", note: "clever, the best balance" },
+    { id: "anthropic/claude-opus-5.5", note: "the cleverest, for serious work" },
+    { id: "anthropic/claude-haiku-5.5", note: "quick and very cheap" },
+    { id: "openai/gpt-5.6-terra", note: "clever" },
+    { id: "openai/gpt-5.6-luna", note: "quick and cheap" },
+    { id: "google/gemini-3.8-flash", note: "room for a lot of context" },
+    { id: "google/gemini-3.5-flash-lite", note: "the fastest" },
+    { id: "deepseek/deepseek-v4.1-flash", note: "quick and very cheap" },
+    { id: "anthropic/claude-sonnet-4.5", note: "the previous Sonnet" },
   ],
   openai: [
-    { id: "gpt-5.5", note: "clever" },
-    { id: "gpt-4.1", note: "balanced" },
-    { id: "gpt-4.1-mini", note: "quick and cheap" },
-    { id: "gpt-4o-mini", note: "the cheapest" },
+    { id: "gpt-5.6-terra", note: "clever" },
+    { id: "gpt-5.5", note: "balanced" },
+    { id: "gpt-5.6-luna", note: "quick and cheap" },
+    { id: "gpt-4.1-mini", note: "proven, a little cheaper" },
   ],
   // Local models are named by whatever the user pulled, and Ollama does
   // answer /v1/models — so there the refresh button is the right tool.
@@ -1220,12 +1221,71 @@ MODEL_CATALOG.openrouter = MODEL_CATALOG.obsimind;
  * Local is deliberately empty. There is one small model on the machine
  * already; a second would compete for the same GPU rather than overlap.
  */
+/* Hearing the microphone and reading photos. Was gemini-2.5-flash until
+   OpenRouter took it down (08.12.2026) — that is what «Микрофон недоступен:
+   HTTP 404» in the feedback bot was. Checked on 2026-12-11: a Russian phrase
+   transcribed word for word in 1.5s, a photographed list read in 1.4s; the
+   same price the old one had. */
+const MEDIA_MODEL = "google/gemini-3.5-flash-lite";
+
+/* 5.0: haiku-5.5 — the fastest of the careful ones (0.8s against 1.0s for
+   haiku-4.5) and a tenth of its price. */
 const FAST_MODELS = {
-  obsimind: "anthropic/claude-haiku-4.5",
-  openrouter: "anthropic/claude-haiku-4.5",
+  obsimind: "anthropic/claude-haiku-5.5",
+  openrouter: "anthropic/claude-haiku-5.5",
   openai: "gpt-4.1-mini",
   local: "",
 };
+
+/**
+ * Models OpenRouter has taken down, and what takes their place.
+ *
+ * Their names sit in data.json files the plugin does not control, and a dead
+ * one fails every question with a 404 — the microphone too, when it was the
+ * one transcribing. The Elton AI proxy rewrites them on the server; anyone on
+ * their own OpenRouter key is only saved by this table. Same pairs as the
+ * proxy, so both roads lead to the same model.
+ */
+const RETIRED_MODELS = {
+  "google/gemini-2.5-flash": "google/gemini-3.5-flash-lite",
+  "google/gemini-2.5-flash-preview": "google/gemini-3.5-flash-lite",
+  "google/gemini-2.0-flash-001": "google/gemini-2.5-flash-lite",
+  "google/gemini-2.0-flash-exp": "google/gemini-2.5-flash-lite",
+  "google/gemini-2.0-flash": "google/gemini-2.5-flash-lite",
+  "google/gemini-2.5-pro": "google/gemini-3.1-pro-preview",
+  "google/gemini-2.5-pro-preview": "google/gemini-3.1-pro-preview",
+  "anthropic/claude-sonnet-4": "anthropic/claude-sonnet-5.5",
+  "anthropic/claude-3.7-sonnet": "anthropic/claude-sonnet-5.5",
+  "anthropic/claude-3.5-sonnet": "anthropic/claude-sonnet-5.5",
+};
+
+/* The defaults of 4.x, saved into everyone's data.json whether they chose
+   them or not. Moved on once, in 5.0: the new ones are better and cheaper. */
+const OLD_DEFAULT_MODELS = {
+  "anthropic/claude-sonnet-4.5": "anthropic/claude-sonnet-5.5",
+};
+
+/**
+ * Heal the model names in settings. Returns [[from, to], ...] for what changed.
+ * Retired names are replaced always; old defaults once (`modelsUpdated`).
+ */
+function migrateModels(s) {
+  const changed = [];
+  const fix = (id, table) => {
+    const v = String(id || "").trim();
+    const to = table[v] || table[v.replace(/:free$/, "")];
+    if (to && to !== v) { changed.push([v, to]); return to; }
+    return id;
+  };
+  const firstTime = s.modelsUpdated !== "5.0";
+  for (const k of Object.keys(s.models || {})) {
+    s.models[k] = fix(s.models[k], RETIRED_MODELS);
+    if (firstTime && (k === "obsimind" || k === "openrouter")) s.models[k] = fix(s.models[k], OLD_DEFAULT_MODELS);
+  }
+  if (s.fastModel && s.fastModel !== "auto") s.fastModel = fix(s.fastModel, RETIRED_MODELS);
+  s.modelsUpdated = "5.0";
+  return changed;
+}
 
 /** Does this provider have a list worth showing instead of a text box? */
 function modelChoices(providerId) {
@@ -1239,6 +1299,17 @@ function canListModels(providerId) {
 
 const DEFAULT_SETTINGS = {
   onboarded: false,
+  // 5.0: chapters of the guide read to the end.
+  guideRead: [],
+  // 5.0: the note the panel's conversation is written to (see 56-history.js).
+  convPath: "",
+  convCreated: "",
+  // 5.0: looking for a newer release by itself (see 66-update.js).
+  updateCheck: true,
+  updateCheckAt: 0,
+  updateLatest: "",
+  updateMinApp: "",
+  updateToldFor: "",
   // Версия, о которой человеку уже рассказали. Пусто у всех, кто ставил
   // плагин до появления этого окна, — им «что нового» и предназначено.
   seenVersion: "",
@@ -1278,7 +1349,17 @@ const DEFAULT_SETTINGS = {
 
   voiceEnabled: true,
   ttsEngine: "cloud",
-  piperUrl: "http://localhost:5000",
+  // What the voice was before Claude Code or Codex took over the answers:
+  // they make speech free by default, and going back restores this.
+  ttsBeforeEngine: "",
+  // Who writes the answers: "" — the model from the AI tab; "claude" or
+  // "codex" — the program installed on this computer, under the person's own
+  // subscription (62-engines.js).
+  engine: "",
+  engineModel: { claude: "", codex: "" },
+  enginePath: { claude: "", codex: "" },
+  // The vault as an MCP server for agents on this computer.
+  mcp: { serve: false, port: 27271, token: "" },
   cloudVoice: "Puck",
   speechSpeed: 1.1,
   // Off. Barge-in needs a microphone open while the assistant is talking, and
@@ -1344,6 +1425,10 @@ const DEFAULT_SETTINGS = {
   // новости и факты, и это выглядит как поломка, а не как настройка.
   webSearch: true,
   webSearchResults: 5,
+  // Unlimited: answers moved to the model it covers once; the model they had.
+  unlimModelSet: false,
+  unlimPrevModel: "",
+  apifyKey: "",          // YouTube transcripts (Apify), the person's own key
 
   // Scheduled runs of the assistant — a morning digest, a weekly review.
   // Each is a saved prompt with a time and a place to write the answer.
@@ -1376,7 +1461,7 @@ const DEFAULT_SETTINGS = {
   showCost: true,
 
   viewLocation: "right",
-  viewMode: "reactor",
+  viewMode: "chat",      // 5.0: text first; the voice reactor is one tap away
   openOnStartup: false,
   // Off by default: the text lands well before the voice reaches it, so you
   // end up reading the answer and then listening to it a second time.

@@ -1215,11 +1215,26 @@ class VaultBridge {
    * the reactor mid-sentence. Asking the root split for its own recent leaf
    * targets the editing area explicitly, whichever sidebar has focus.
    */
-  async openNote(file) {
+  async openNote(file, { newTab = false } = {}) {
     const ws = this.app.workspace;
+    // Already open in the editing area: bring that tab forward instead of
+    // opening a second copy of it.
+    let shown = null;
+    ws.iterateRootLeaves((l) => {
+      if (!shown && l.view && l.view.file && l.view.file.path === file.path) shown = l;
+    });
+    if (shown) { ws.setActiveLeaf(shown, { focus: false }); return; }
+
     let leaf = ws.getMostRecentLeaf(ws.rootSplit);
     // An empty workspace has no leaf in the root split yet.
     if (!leaf) leaf = ws.getLeaf("tab");
+    else if (newTab && leaf.view && leaf.view.getViewType() !== "empty") {
+      /* "Open these in tabs": each note next to the last one. getLeaf("tab")
+         makes the tab beside the ACTIVE leaf, which may be the assistant's own
+         sidebar — so the editing area is made active first. */
+      ws.setActiveLeaf(leaf, { focus: false });
+      leaf = ws.getLeaf("tab");
+    }
     await leaf.openFile(file);
     ws.setActiveLeaf(leaf, { focus: false });
   }
@@ -1445,7 +1460,7 @@ class VaultBridge {
 
   /**
    * Every daily note between two dates, oldest first, one entry per day —
-   * `file` is null for a day without a note. Capped at 92 days.
+   * `file` is null for a day without a note. Capped at 366 days.
    *
    * "All my thoughts for November" used to go through recent_notes: the 30
    * files changed most recently, which in a living vault are today's and
@@ -1457,7 +1472,7 @@ class VaultBridge {
     a.setHours(12, 0, 0, 0); b.setHours(12, 0, 0, 0);
     if (a > b) [a, b] = [b, a];
     const out = [];
-    for (let d = new Date(a), i = 0; d <= b && i < 92; d.setDate(d.getDate() + 1), i++) {
+    for (let d = new Date(a), i = 0; d <= b && i < 366; d.setDate(d.getDate() + 1), i++) {
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       out.push({ date: key, file: this.dailyNote(key) });
     }

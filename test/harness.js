@@ -64,8 +64,15 @@ const OBSIDIAN_STUB = {
     setMessage(msg) { this.message = msg; (OBSIDIAN_STUB.Notice.seen ||= []).push(String(msg)); }
     hide() { this.hidden = true; }
   },
+  // The real one is Obsidian's YAML reader; yaml reads the same documents.
+  parseYaml: (text) => require("yaml").parse(text),
   normalizePath: (p) => String(p).replace(/\\/g, "/").replace(/\/+/g, "/").replace(/^\/|\/$/g, ""),
-  requestUrl: async () => { throw new Error("network is not available in tests"); },
+  // The plugin keeps a reference to this function from load time, so a test
+  // that needs an answer from "the network" sets `requestUrl.fake` instead.
+  requestUrl: async (o) => {
+    if (OBSIDIAN_STUB.requestUrl.fake) return OBSIDIAN_STUB.requestUrl.fake(o);
+    throw new Error("network is not available in tests");
+  },
   setIcon: () => {},
   MarkdownRenderer: { render: async () => {} },
   debounce: (fn) => fn,
@@ -74,6 +81,8 @@ const OBSIDIAN_STUB = {
 
 /* ── the globals a browser would have ────────────────────── */
 function installGlobals() {
+  // Pages are parsed with the browser's DOMParser in Obsidian; linkedom stands in here.
+  if (!global.DOMParser) global.DOMParser = require("linkedom").DOMParser;
   if (!global.window) global.window = global;
   if (!global.document) {
     global.document = { hidden: false, addEventListener() {}, removeEventListener() {} };
@@ -101,7 +110,7 @@ function installGlobals() {
 const EXPOSED = [
   "matchScenario", "scenarioPrompt", "normalizePhrase", "scenarioPresets", "newScenario",
   "defaultScenarios", "pinnedScenarios", "scenarioLabel",
-  "buildTools", "Agent", "VaultBridge", "AIClient",
+  "buildTools", "Agent", "VaultBridge", "AIClient", "Billing", "billingErrorText",
   "MODEL_CATALOG", "modelChoices", "canListModels",
   "DEFAULT_SETTINGS", "PROVIDERS", "stripMarkdown", "safeTitle", "todayKey",
   "t", "setLang", "VIEW_TYPE", "base64ToBytes", "WAITING_WAV_B64",
@@ -115,6 +124,13 @@ const EXPOSED = [
   "pcmToWav", "slugForCommand", "AutomationScheduler", "newAutomation", "siteUrl", "siteLabel",
   "ConnectorBridge", "appUrl",
   "packVector", "unpackVector", "IndexRunner",
+  "isNewerVersion", "UpdateChecker", "guideChapters", "setLang",
+  "conversationToNote", "noteToConversation", "messageCount", "ConversationStore",
+  "migrateModels", "RETIRED_MODELS", "MEDIA_MODEL", "modelChoices",
+  "VaultMcpServer", "CliAgent", "makeAgent", "engineOf", "readClaudeLine", "readCodexLine",
+  "claudeArgs", "codexArgs", "engineErrorText", "transcriptFor", "chooseEngine", "mcpTools",
+  "youtubeId", "transcriptLines", "youtubeBrief", "youtubeTool", "picturesDirectBrief", "LONG_RESULT_TOOLS", "renderDraft", "ConversationMemory", "pageText", "articleBrief", "articleTool",
+  "checkBase", "checkWrittenBlocks", "checkReport", "mergeAfterCheck",
 ];
 
 /** Replay a captured SSE body through the parser, in chunks of `size` bytes. */
@@ -141,6 +157,8 @@ function load() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "elton-ai-test-"));
   const file = path.join(dir, "plugin-under-test.js");
   fs.writeFileSync(file, src + exportBlock);
+  // Gone when the run ends: thousands of these piled up in the temp folder.
+  process.on("exit", () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* still open */ } });
 
   // Give the copy an "obsidian" module to require, without touching anything
   // else Node loads.

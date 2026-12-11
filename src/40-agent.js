@@ -131,6 +131,9 @@ const CLAIM_RE = {
  * Only verbs that change a note or the screen count as promises. */
 
 /** Tools that change something or put something on screen. */
+/** Tools whose results are long on purpose: many daily notes, a video transcript. */
+const LONG_RESULT_TOOLS = new Set(["daily_notes", "watch_youtube", "read_article"]);
+
 const ACTION_TOOLS = new Set([
   "create_note", "create_board", "append_note", "replace_in_note", "rewrite_note", "move_note", "delete_note", "create_folder", "run_command",
   "open_note", "open_notes", "open_beside", "open_url", "close_tab", "undo_last",
@@ -140,7 +143,9 @@ const KEEP_PROMISE = {
   role: "user",
   content: "STOP. Your reply says you are about to do something, and you have not done it — "
     + "there is no tool call for it in this turn, and there is no later turn in which to make one. "
-    + "Do it NOW with the tools. Then reply again describing what you did, in the past tense. "
+    + "Do it NOW with the tools. Then write your WHOLE answer again from the start — everything the user asked for, "
+    + "with what you did in the past tense. The user never saw your previous reply: do not mention it, this check, or a mistake. "
+    + "If you only offered something the user did not ask for, drop the offer and answer again without it. "
     + "If you genuinely cannot do it, say plainly why instead of promising.",
 };
 
@@ -162,6 +167,30 @@ function dropAlready(text) {
   return String(text || "")
     .replace(/^(\s*(?:я|i|i've|i have)\s+)(?:уже|already)\s+/iu, "$1")
     .replace(/^(\s*)(?:уже|already)\s+(\S)/iu, (m, a, c) => a + c.toUpperCase());
+}
+
+/**
+ * The answer after the promise check, made fit to show.
+ *
+ * Seen live: asked which Christmas films were still unwatched, the model
+ * listed them and offered to open one; the check sent it back, it opened the
+ * note and answered "I said in my previous reply that I would open it, and
+ * didn't — now it is open". The list was gone, and the person was told about a
+ * reply they never saw. So: sentences about that earlier reply are cut, and
+ * when what is left is much shorter than the first answer, the first answer —
+ * minus its promise — comes first and the second follows it.
+ */
+const ABOUT_FIRST_RE = /(прошл|предыдущ)\p{L}*\s+(сообщени|ответ)|(previous|last|earlier)\s+(reply|answer|message)|this check|эт\p{L}* проверк/iu;
+function sentencesOf(text) {
+  return String(text || "").match(/[^.!?…\n]+[.!?…]*/gu) || [];
+}
+function mergeAfterCheck(first, second) {
+  const keep = (t, bad) => String(t || "").split(/\n/).map((line) =>
+    sentencesOf(line).filter((x) => !bad(x)).map((x) => x.trim()).filter(Boolean).join(" ")).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  const now = keep(second, (x) => ABOUT_FIRST_RE.test(x));
+  if (!first || now.length >= first.length * 0.6) return now || String(second || "");
+  const before = keep(first, (x) => PROMISE_RE.test(x));
+  return before ? (now ? before + "\n\n" + now : before) : now;
 }
 
 const CONTINUE_PROMPT =
@@ -211,11 +240,16 @@ function buildTools(s, plugin) {
       "Read a whole note, exactly as it is written — the raw markdown, with its properties, links and formatting intact. Use it when the search snippet is not enough, and ALWAYS before editing: the text you get here is the text replace_in_note has to match, character for character.",
       { path: { type: "string", description: "Path or title of the note" } }, ["path"]);
     fn("open_note",
-      "Show a note on screen. Only when the user actually asks to open, show or go to it — not to answer a question about it.",
+      "Show a note on screen. Only when the user actually asks to open, show or go to it — not to answer a question about it. For two or more notes use open_notes: each gets its own tab.",
       { path: { type: "string" } }, ["path"]);
     fn("list_notes",
-      "List notes in a folder. The folder can be named loosely — \"inbox\", \"входящие\" or \"5. Inbox\" all resolve to the same place, so pass what the user said.",
-      { folder: { type: "string" } }, ["folder"]);
+      "List notes in a folder, with their properties. The folder can be named loosely — \"inbox\", \"входящие\" or \"5. Inbox\" all resolve to the same place, so pass what the user said. "
+      + "To answer \"which of my films have I not watched\", \"which projects are active\" — any question about a property — pass `where` and read the answer from the result: it checks every note, not a sample. Never say what a note's property is without having seen it here or in read_note.",
+      {
+        folder: { type: "string" },
+        where: { type: "object", description: "Only notes whose properties match, e.g. {\"статус\": false} or {\"tags\": \"film\"}. A list property matches when it contains the value." },
+        fields: { type: "array", items: { type: "string" }, description: "Properties to show for each note, e.g. [\"статус\", \"жанр\"]. Default: the ones in where." },
+      }, ["folder"]);
     /* The folder list, on request.
        The map in the prompt is a summary and says so, but a summary is
        exactly what a model reaches for when asked "is there a folder called
@@ -245,7 +279,7 @@ function buildTools(s, plugin) {
           open: { type: "boolean", description: "Put it on screen, creating today's from their template if needed." },
         }, ["when"]);
       fn("daily_notes",
-        "All the user's daily notes for a range of dates, in one call — \"all my thoughts for November\", \"what did I do this week\", \"my plans over the last ten days\". Reads every day in the range, oldest first, up to 92 days. Pass section to get only the part under one heading of the note (for example \"Мысли\", \"Thoughts\", \"Plans\") — the rest of each note is left out. When the user asks for ALL of something over a period, this is the tool, and the answer covers every day it returns, not a sample.",
+        "All the user's daily notes for a range of dates, in one call — \"all my thoughts for November\", \"what did I do this week\", \"my plans over the last ten days\". Reads every day in the range, oldest first, up to a year (366 days): for «my year», «sum up 2026» pass the whole year in one call. Pass section to get only the part under one heading of the note (for example \"Мысли\", \"Thoughts\", \"Plans\") — the rest of each note is left out. When the user asks for ALL of something over a period, this is the tool, and the answer covers every day it returns, not a sample.",
         {
           from: { type: "string", description: "First day: YYYY-MM-DD, today or yesterday." },
           to: { type: "string", description: "Last day: YYYY-MM-DD or today. Defaults to today." },
@@ -253,6 +287,14 @@ function buildTools(s, plugin) {
         }, ["from"]);
     }
   }
+  // Always offered, even with no key: then the tool itself says how to set
+  // one up, which beats the model guessing what a video says.
+  fn("watch_youtube",
+    "Get the transcript of a YouTube video, with time codes, to summarise it or answer about it. Call it whenever the user sends a YouTube link (youtube.com, youtu.be, shorts) — even a bare link with no question means \"tell me what this video is about\". Never guess a video's content from its title.",
+    { url: { type: "string", description: "The video link exactly as the user sent it." } }, ["url"]);
+  fn("read_article",
+    "Read a web page — an article, a blog post, news, documentation — to summarise it or answer about it. Call it whenever the user sends a link to a page that is not a YouTube video; a bare link with no question means \"tell me what this is about\". Never guess a page's content from its address.",
+    { url: { type: "string", description: "The link exactly as the user sent it." } }, ["url"]);
   if (webSearchOK(s)) {
     fn("search_web",
       "Search the public internet for things the notes can't answer — current events, facts, prices, documentation, anything outside the vault or newer than what you already know. Returns a short answer with source links. Use the user's own notes for anything personal; use this for the outside world, and say when something came from the web.",
@@ -296,7 +338,7 @@ function buildTools(s, plugin) {
   }
   if (s.canCreate) {
     fn("create_note",
-      "Create a new note, written. The body is not optional and not a placeholder: a note created empty for the user to fill in later is a chore you handed them, not a note. If this vault has a template for this kind of note, read it first and build the note on it — properties, headings and links included. A note that does not look like its neighbours is filed wrong.",
+      "Create a new note, written — only when the user asked for a note to be made, saved or added; a question or a request for suggestions is answered in the reply instead. The body is not optional and not a placeholder: a note created empty for the user to fill in later is a chore you handed them, not a note. If this vault has a template for this kind of note, read it first and build the note on it — properties, headings and links included. A note that does not look like its neighbours is filed wrong.",
       {
         title: { type: "string" },
         content: { type: "string", description: "The note itself, in markdown. Write it properly — what it is about, what matters, what to do with it. Never empty." },
@@ -391,7 +433,7 @@ const PERSONAS = {
   blunt: "Short and direct. No preamble, no summary of what you are about to say. Answer, then stop.",
 };
 
-async function buildSystemPrompt(plugin, { written = false, channel = "" } = {}) {
+async function buildSystemPrompt(plugin, { written = false, channel = "", screen = false } = {}) {
   const s = plugin.settings;
   const name = s.assistantName || "Assistant";
   const persona = s.persona === "custom" && s.personaCustom ? s.personaCustom : (PERSONAS[s.persona] || PERSONAS.calm);
@@ -461,6 +503,12 @@ async function buildSystemPrompt(plugin, { written = false, channel = "" } = {})
     // The answer is written into a note, not spoken — so markdown helps here
     // where it would only be read out as noise in the reactor.
     lines.push("• This answer is saved to a note, not spoken. Write clean, readable markdown: short paragraphs, and headings or lists where they genuinely help. Do not mention that you are writing to a note.");
+  } else if (screen) {
+    /* The panel's text chat renders markdown, and nothing is read aloud
+       there. Prose-only was right for the reactor and wrong here: a video
+       summary came back as one wall, its time codes plain text. */
+    lines.push("• This answer is read on screen, in a chat that renders markdown; nothing is spoken. Lead with the answer. Short paragraphs; a `-` list or **bold** where it genuinely helps; markdown links where there is something to open. Never one unbroken block of text.");
+    lines.push("• Keep it short unless asked for detail.");
   } else {
     lines.push("• Answers are spoken aloud, so write them to be heard: plain sentences, no markdown, no bullet lists, no headings, no code blocks.");
     lines.push("• Keep it to a few sentences unless asked for detail.");
@@ -498,6 +546,13 @@ async function buildSystemPrompt(plugin, { written = false, channel = "" } = {})
   }
 
   if (s.canEdit || s.canCreate) {
+    /* Seen live, and it was the push to act that caused it: "предложи ещё
+       фильмы" came back as three new notes and a line listing their names —
+       the person asked to hear something and was handed files instead. The
+       rules below are about doing what was asked; this one is about what was
+       asked. */
+    lines.push("• A question, \"tell me\", \"explain\", \"suggest\", \"recommend\", \"what do you think\", \"summarise\" — is answered IN THE REPLY, in words. Do not create or change notes for it. Write to the vault only when this message asks for it (create, add, save, write down, mark, put in the base). An \"add\" earlier in the conversation is not standing permission: read each message on its own.");
+    lines.push("• When a message asks for both — \"suggest films and add them\" — do both, and the reply still carries the answer itself: each item with a line about it, not only the names of the notes you made. Notes are a copy of the answer, never a replacement for it.");
     lines.push("• When you change a note, do it — do not ask permission first, and do not describe what you would do. The user can always say \"undo that\".");
     // The single most common failure, and the one that reads as the assistant
     // being useless: it replies "I'll create that note" and the turn ends. A
@@ -706,6 +761,9 @@ class Agent {
        as the model described it. The conversation memory keeps this list,
        so "add this too" can find the note the last turn wrote. */
     this.changes = [];
+    // Notes put on screen this turn: the first may take the current tab, the
+    // rest open beside it — "open X and Y" left only Y on screen.
+    this.openedThisTurn = 0;
     const J = this.plugin.journal;
     const sink = (e) => this.changes.push(e);
     if (J) { J.sinks.add(sink); J.channel = (opts && opts.channel) || "panel"; }
@@ -727,14 +785,9 @@ class Agent {
     return out;
   }
 
-  async runInner(history, userText, { onEvent, confirm, onSegment, onDelta, written = false, channel = "" }) {
-    const plugin = this.plugin;
-    /* From the phone or Telegram nobody is looking at the computer. A note
-       opened there is a tab nobody asked for, and the reply then said "it is
-       open on your screen" to someone holding a phone — seen live. */
-    this.remote = channel === "connector" || channel === "telegram";
-    const s = plugin.settings;
-    const V = plugin.vault;
+  /** The skill index, fetched once a session: tools and the prompt both need it. */
+  async ensureSkills() {
+    const s = this.plugin.settings;
     // Индекс скиллов подтягиваем один раз за сессию: он нужен и инструментам,
     // и системному промпту. Нет прокси или сети — просто работаем без них.
     // Built-in guides first, then whatever the proxy adds for subscribers.
@@ -742,18 +795,18 @@ class Agent {
     // who installed the plugin, with no key and no second download.
     if (s._skillIndex === undefined) {
       let remote = [];
-      try { remote = await plugin.ai.skillIndex(); } catch { remote = []; }
-      const builtin = builtinSkillsFor(plugin.app);
+      try { remote = await this.plugin.ai.skillIndex(); } catch { remote = []; }
+      const builtin = builtinSkillsFor(this.plugin.app);
       const taken = new Set(remote.map((x) => x.name));
       s._skillIndex = remote.concat(builtin.filter((x) => !taken.has(x.name)));
     }
-    const tools = buildTools(s, plugin);
+  }
 
-    const messages = [
-      { role: "system", content: await buildSystemPrompt(plugin, { written, channel }) },
-      ...history,
-    ];
-
+  /** The user's words, with the note on screen in front of them when there is one. */
+  async openerFor(userText, channel) {
+    const plugin = this.plugin;
+    const s = plugin.settings;
+    const V = plugin.vault;
     /* The note on screen is the strongest clue to what "this" refers to —
        but only for someone who is looking at that screen.
        From a phone there is no screen: the note open in Obsidian is whatever
@@ -785,6 +838,26 @@ class Agent {
         opener = `[The note currently open on the user's screen is "${active.basename}" (${active.path}). Its content:\n${body}\n${note}]\n\nThe user says: ${userText}`;
       } catch {}
     }
+    return opener;
+  }
+
+  async runInner(history, userText, { onEvent, confirm, onSegment, onDelta, written = false, channel = "", images = null, screen = false }) { // images: only CliAgent uses them; an API model gets a description instead
+    const plugin = this.plugin;
+    /* From the phone or Telegram nobody is looking at the computer. A note
+       opened there is a tab nobody asked for, and the reply then said "it is
+       open on your screen" to someone holding a phone — seen live. */
+    this.remote = channel === "connector" || channel === "telegram";
+    const s = plugin.settings;
+    const V = plugin.vault;
+    await this.ensureSkills();
+    const tools = buildTools(s, plugin);
+
+    const messages = [
+      { role: "system", content: await buildSystemPrompt(plugin, { written, channel, screen }) },
+      ...history,
+    ];
+
+    const opener = await this.openerFor(userText, channel);
     messages.push({ role: "user", content: opener });
 
     const budget = { maxTokens: plugin.settings.replyTokens };
@@ -837,7 +910,7 @@ class Agent {
             && String(msg.content || "").length < this.firstAnswer.length) {
             return await this.finishAnswer(messages, { content: this.firstAnswer }, budget, onSegment);
           }
-          if (this.acted) msg.content = dropAlready(msg.content);
+          if (this.acted) msg.content = dropAlready(this.firstAnswer ? mergeAfterCheck(this.firstAnswer, msg.content) : msg.content);
           return await this.finishAnswer(messages, msg, budget, onSegment);
         }
         // The quick model has stopped reaching for tools. Everything it
@@ -887,7 +960,7 @@ class Agent {
            from eating the context. A range of daily notes is the exception:
            it is many notes on purpose, sized by the tool itself, and cutting
            it here is how "all my thoughts for November" ended on the 6th. */
-        const cap = call.function && call.function.name === "daily_notes" ? 64000 : 8000;
+        const cap = call.function && LONG_RESULT_TOOLS.has(call.function.name) ? 64000 : 8000;
         messages.push({ role: "tool", tool_call_id: call.id, content: String(result).slice(0, cap) });
       }
     }
@@ -985,6 +1058,16 @@ class Agent {
         return `"${f.basename}" (${f.path}):\n\n${body}${warn}`;
       }
 
+      case "read_article": {
+        onEvent({ kind: "action", text: t("Reading the article…") });
+        return await articleTool(plugin, args.url);
+      }
+
+      case "watch_youtube": {
+        onEvent({ kind: "action", text: t("Watching the video…") });
+        return await youtubeTool(plugin, args.url);
+      }
+
       case "search_web": {
         if (!webSearchOK(s)) return "Web search is switched off in settings.";
         onEvent({ kind: "action", text: t("Searching the web: {0}", args.query) });
@@ -1014,7 +1097,7 @@ class Agent {
         const f = V.resolve(args.path);
         if (!f) return `No note called "${args.path}".`;
         if (this.remote) return `The person is on their phone and cannot see the computer. Read "${f.path}" with read_note and tell them what is in it instead.`;
-        await V.openNote(f);
+        await V.openNote(f, { newTab: (this.openedThisTurn++ || 0) > 0 });
         onEvent({ kind: "action", text: t("Opened: {0}", f.basename) });
         return `Opened "${f.basename}" on screen. Tell the user briefly that it is in front of them.`;
       }
@@ -1028,10 +1111,34 @@ class Agent {
           const all = allFolders(this.plugin.app).filter((p) => p && V.inScope(p)).slice(0, 40);
           return `No folder matching "${args.folder}". Folders that exist:\n${all.join("\n")}`;
         }
-        const list = V.files().filter((f) => !dir || f.path.startsWith(dir + "/")).slice(0, 60);
+        const where = args.where && typeof args.where === "object" && !Array.isArray(args.where) ? args.where : null;
+        const fields = (Array.isArray(args.fields) && args.fields.length ? args.fields : Object.keys(where || {})).map(String).slice(0, 8);
+        const fm = (f) => {
+          const c = plugin.app.metadataCache.getFileCache(f);
+          return (c && c.frontmatter) || {};
+        };
+        const same = (have, want) => {
+          if (Array.isArray(have)) return have.some((x) => same(x, want));
+          const norm = (v) => String(v == null ? "" : v).replace(/^\[\[|\]\]$/g, "").replace(/^#/, "").trim().toLowerCase();
+          return norm(have) === norm(want);
+        };
+        const inDir = V.files().filter((f) => !dir || f.path.startsWith(dir + "/"));
+        const hits = where ? inDir.filter((f) => { const p = fm(f); return Object.entries(where).every(([k, v]) => same(p[k], v)); }) : inDir;
+        const cap = where ? 150 : 80;
+        const list = hits.slice(0, cap);
         onEvent({ kind: "action", text: t("Looking in: {0}", dir || "/") });
-        if (!list.length) return `"${dir}" has no notes in it.`;
-        return `"${dir}" contains:\n` + list.map((f) => `— ${f.basename} (${f.path})`).join("\n");
+        if (!list.length) {
+          return where ? `No note in "${dir || "/"}" has ${JSON.stringify(where)} (${inDir.length} notes checked). Look at one note with read_note to see how the property is really spelled.`
+            : `"${dir}" has no notes in it.`;
+        }
+        const show = (f) => {
+          if (!fields.length) return `— ${f.basename} (${f.path})`;
+          const p = fm(f);
+          return `— ${f.basename} · ` + fields.map((k) => `${k}: ${p[k] === undefined ? "—" : JSON.stringify(p[k])}`).join(" · ");
+        };
+        return (where ? `${hits.length} of ${inDir.length} notes in "${dir || "/"}" match ${JSON.stringify(where)}:\n` : `"${dir}" contains${inDir.length > cap ? ` ${inDir.length} notes, the first ${cap}` : ""}:\n`)
+          + list.map(show).join("\n")
+          + (hits.length > cap ? `\n…and ${hits.length - cap} more. Narrow it with where.` : "");
       }
 
       case "list_folders": {
@@ -1084,7 +1191,7 @@ class Agent {
             : `No daily note for "${args.when}".`;
         }
         if (args.open) {
-          await V.openNote(f);
+          await V.openNote(f, { newTab: (this.openedThisTurn++ || 0) > 0 });
           onEvent({ kind: "action", text: t("Opened: {0}", f.basename) });
           return `Opened the daily note "${f.basename}" (${f.path}) on screen. Say briefly that it is in front of them.`;
         }
@@ -1122,7 +1229,7 @@ class Agent {
         const tail = [];
         if (blank.length) tail.push(sec ? `Nothing under "${sec}" on: ${blank.join(", ")}.` : `Empty notes on: ${blank.join(", ")}.`);
         if (none.length) tail.push(`No daily note on ${none.length} of the ${days.length} days.`);
-        if (stoppedAt) tail.push(`Stopped at ${stoppedAt}: the rest did not fit in one reply. Tell the user and offer to continue from that date.`);
+        if (stoppedAt) tail.push(`Stopped at ${stoppedAt}: the rest did not fit in one reply. Call daily_notes again from ${stoppedAt} and read the rest before you answer — unless the user asked only about the start of the range.`);
         return `Daily notes ${range}${sec ? `, only the "${sec}" part` : ""} — ${parts.length} days with content:\n\n${parts.join("\n\n")}\n\n${tail.join("\n")}\n\nThis is everything the vault has for those days. If the user asked for all of it, give all of it, day by day — do not shorten it to a few examples.`;
       }
 
@@ -1183,7 +1290,10 @@ class Agent {
         for (const p of list.slice(0, 12)) {
           const f = V.resolve(p);
           if (!f) { missing.push(p); continue; }
-          await V.openNote(f);
+          // Each in a tab of its own: "open these" means side by side, not one
+          // after another in the same place.
+          await V.openNote(f, { newTab: true });
+          this.openedThisTurn = (this.openedThisTurn || 0) + 1;
           this.noteSource(f);
           opened.push(f.basename);
         }
@@ -1249,14 +1359,15 @@ class Agent {
         }
         const f = await V.createNote(args.title, args.content, args.folder);
         onEvent({ kind: "action", text: t("Created: {0}", f.basename) });
-        if (!this.remote) await V.openNote(f);
+        if (!this.remote) await V.openNote(f, { newTab: (this.openedThisTurn++ || 0) > 0 });
         /* The exact name to link with, spelled out.
            Obsidian may have changed the title on the way in — a colon or a
            slash is not allowed in a file name — and a link written from the
            title you asked for then points at nothing. Which is what happened:
            a board created as "Изучение ESP32" was linked from the MOC as
            "[[MOC - Изучение ESP32]]", and the card sat there grey. */
-        return `Created "${f.basename}" at ${f.path}` + (this.remote
+        const checked = checkReport(await checkWrittenBlocks(plugin.app, args.content, f.path));
+        return `Created "${f.basename}" at ${f.path}` + checked + (this.remote
           ? ". The person is on their phone: say in one short line where the note went and what it is called — not that it is open. "
           : " and opened it. ")
           + `Link to it as [[${f.basename}]] — exactly that, it is the real file name. `
@@ -1304,7 +1415,7 @@ class Agent {
         }
         await V.appendToNote(f, args.content, args.heading);
         onEvent({ kind: "action", text: t("Edited: {0}", f.basename) });
-        return `Added it to "${f.basename}".`;
+        return `Added it to "${f.basename}".` + checkReport(await checkWrittenBlocks(plugin.app, args.content, f.path));
       }
 
       case "replace_in_note": {
@@ -1320,7 +1431,12 @@ class Agent {
           return `That exact text is not in "${f.basename}". Call read_note("${f.path}") and copy the lines you want to change out of what it returns — that is the file itself, with the links and formatting in it. Do not retype them from memory or from a search snippet.`;
         }
         onEvent({ kind: "action", text: t("Edited: {0}", f.basename) });
-        return `Changed it in "${f.basename}".`;
+        // The new text alone may be half a block; check the blocks it touched, from the file.
+        let after = "";
+        if (/```|dv\.|views:|filters:/.test(String(args.replace || ""))) {
+          try { after = await plugin.app.vault.cachedRead(f); } catch { /* nothing to check */ }
+        }
+        return `Changed it in "${f.basename}".` + checkReport(await checkWrittenBlocks(plugin.app, after, f.path));
       }
 
       case "run_command": {

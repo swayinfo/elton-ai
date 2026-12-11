@@ -346,10 +346,7 @@ class Speaker {
     if (!clean || !this.s.voiceEnabled) return null;
     const engine = this.s.ttsEngine;
 
-    if (engine === "piper") {
-      try { return { buffer: await piperSpeak(this.s.piperUrl, clean), mime: "audio/wav" }; }
-      catch (e) { console.warn("[Elton AI] Piper unavailable, using the system voice:", e.message); }
-    } else if (engine === "cloud" && this.plugin.ai.hasCloud()) {
+    if (engine === "cloud" && this.plugin.ai.hasCloud()) {
       try {
         const { buffer, format } = await this.plugin.ai.speech(clean);
         this._warned = false;

@@ -14,7 +14,7 @@
 
 /* The release whose news the What's new window tells. Fixes on top of it
    (4.1.1 and the like) bring the same story to whoever has not seen it yet. */
-const WHATS_NEW = "4.0";
+const WHATS_NEW = "5.0";
 
 /* Complaints, ideas and "it does not work" — one Telegram bot, the same
    way Book Reader does it. No GitHub account, no form. */
@@ -77,7 +77,7 @@ function accessCards(c, s, onPick) {
 }
 
 /** Folders chosen as chips, added from a list of the real ones. */
-function folderChips(c, app, get, set, emptyText) {
+function folderChips(c, app, get, set, emptyText, icon) {
   const wrap = c.createDiv({ cls: "oa-chips" });
   const paint = () => {
     wrap.empty();
@@ -86,7 +86,7 @@ function folderChips(c, app, get, set, emptyText) {
     for (const f of list) {
       const chip = wrap.createSpan({ cls: "oa-fchip" });
       const ic = chip.createSpan({ cls: "oa-fchip-icon" });
-      setIcon(ic, "folder-lock");
+      setIcon(ic, icon || "folder-lock");
       chip.createSpan({ text: f });
       const x = chip.createEl("button", { cls: "oa-fchip-x", attr: { "aria-label": t("Remove") } });
       setIcon(x, "x");
@@ -165,27 +165,32 @@ class OnboardingModal extends Modal {
         emoji: "👋",
         title: t("Hi! This is Elton AI"),
         body: [
-          t("An assistant that lives inside your vault. Ask it something and it searches your own notes and answers from them; ask it to write and it files a proper note — in the right folder, from your own template."),
-          t("By voice or by text, here in Obsidian, from your phone or from Telegram — it is the same assistant, and it remembers the conversation."),
+          t("An assistant inside your vault: it answers from your notes and writes new ones for you."),
         ],
         render: (c) => this.uses(c),
       },
       {
         emoji: "🔌",
         title: t("Connect the brains"),
-        body: [t("Pick where answers come from and paste a key. The key stays in this vault, on this device.")],
+        body: [
+          t("Choose where answers come from. The key stays on this device."),
+        ],
         render: (c) => this.provider(c),
       },
       {
         emoji: "🙂",
         title: t("Introduce yourselves"),
-        body: [t("What it is called and what to call you. Both can be changed any time.")],
+        body: [
+          t("Its name and yours. Change them any time."),
+        ],
         render: (c) => this.names(c),
       },
       {
         emoji: "🛡️",
         title: t("How far it may reach"),
-        body: [t("Choose one. Folders you mark private are never read, never searched and never sent anywhere — whatever you pick here.")],
+        body: [
+          t("Choose one. Private folders are never read or sent."),
+        ],
         render: (c) => this.access(c),
       },
       {
@@ -197,24 +202,23 @@ class OnboardingModal extends Modal {
         emoji: "🧠",
         title: t("Answers from your own notes"),
         body: [
-          t("To answer about your notes it first has to find the right ones. Search by words works straight away — but finds only notes that contain the words you used."),
-          t("Search by meaning finds a note however you put it: ask about «burnout» and «I have nothing left in the tank» comes up. For that each note is read once and given a fingerprint of its meaning — that is what indexing is."),
+          t("Search by meaning finds a note however you put it: «burnout» finds «I have nothing left in the tank»."),
         ],
         render: (c) => this.search(c),
       },
       {
         emoji: "🗂️",
         title: t("It has looked around"),
-        body: [t("So that a new note lands where yours do and looks like yours, it needs three places. Here is what it found — correct anything that is wrong.")],
+        body: [
+          t("Where new notes, daily notes and templates live. Fix anything that is wrong."),
+        ],
         render: (c) => this.places(c),
       },
       {
         emoji: "📱",
         title: t("Your vault in your pocket"),
         body: [
-          t("The Elton AI app on your phone: a feed of your own notes, your folders exactly as here, and the same assistant in a chat. It installs straight from the browser — no app store."),
-          t("Your notes stay on this computer: the phone asks, the computer answers, and everything in between is end-to-end encrypted. You can turn it on now or later on the Phone tab."),
-          t("A phone that types the code still has to be allowed here, on the computer — the code alone opens nothing."),
+          t("Your notes, folders and the assistant on your phone. Installs from the browser, encrypted end to end."),
         ],
         render: (c) => this.phone(c),
       },
@@ -222,9 +226,8 @@ class OnboardingModal extends Modal {
         emoji: "✨",
         title: t("All set"),
         body: [
-          t("Open the assistant from the ribbon on the left or with the command «Elton AI: open». Try: «what did I write about sleep?», «take down a thought», «what is on my plate today?»."),
-          t("Everything you chose is on the Home tab of the settings, and this welcome is one click away there too."),
-          t("Something not working, or an idea? Write to @elton_feedback_bot in Telegram — the link is on the Home tab too."),
+          t("Open it from the ribbon on the left and try: «what did I write about sleep?»"),
+          t("Everything else is on the Guide tab in settings."),
         ],
         render: null,
       },
@@ -280,7 +283,7 @@ class OnboardingModal extends Modal {
     // Inside the card, not under the buttons: a line below them on one screen
     // only moved Next up on that screen, and the thumb missed it on the next.
     if (this.idx === 0) {
-      card.createDiv({ cls: "oa-onb-later", text: t("This welcome can be opened again any time: Settings → Elton AI → Home.") });
+      card.createDiv({ cls: "oa-onb-later", text: t("You can reopen this on the Home tab.") });
     }
     if (same) back();
   }
@@ -293,11 +296,11 @@ class OnboardingModal extends Modal {
       setIcon(r.createSpan({ cls: "oa-use-icon" }), icon);
       r.createSpan({ text });
     };
-    row("message-circle", t("Answers about your notes — and about the world, joined to your notes"));
-    row("pen-line", t("Writes notes, lists and boards from your templates"));
-    row("mic", t("Listens and speaks — hold a key and talk"));
-    row("smartphone", t("A phone app with a feed and folders, and a Telegram bot"));
-    row("undo-2", t("Every change it makes can be undone"));
+    row("message-circle", t("Answers from your notes and the web"));
+    row("pen-line", t("Writes notes and boards from your templates"));
+    row("mic", t("Text or voice"));
+    row("smartphone", t("On your phone and in Telegram"));
+    row("undo-2", t("Every change can be undone"));
   }
 
   /* ── the search screen: words only, or meaning too ───────────── */
@@ -318,7 +321,7 @@ class OnboardingModal extends Modal {
     card(!!s.semanticSearch, "sparkles", t("By meaning too (recommended)"),
       t("A one-time pass over your notes, a fraction of a cent each. After that only the notes you change are redone — by themselves."), true);
     card(!s.semanticSearch, "type", t("By words only"),
-      t("Free and instant. You can switch meaning on later: Settings → Elton AI → Access → Search and the web."), false);
+      t("Free and instant. You can switch meaning on later on the Index tab, or with the brain button in the panel."), false);
     if (!s.semanticSearch) return;
 
     const run = c.createDiv({ cls: "oa-onb-index" });
@@ -546,31 +549,29 @@ class WhatsNewModal extends Modal {
       b.createDiv({ cls: "oa-wn-title", text: title });
       b.createDiv({ cls: "oa-wn-text", text });
     };
-    item("brain", t("It remembers the conversation"),
-      t("“Take down a thought” — and the next message, with no instruction, goes into the same note. Conversations from the phone and Telegram survive a restart, and a message that never reached the computer is picked up from the phone."));
-    item("smartphone", t("A new phone app"),
-      t("Feed, Chats, Folders, Settings — at the bottom, like any app. The feed shows your own notes at random, the folders are exactly the ones you have here, and a note opens looking the way it does in Obsidian."));
-    item("image", t("A photo does what you want"),
-      t("Into a note, as text from paper, or “what is this?” — you choose on the phone before sending."));
-    item("undo-2", t("Every change can be undone"),
-      t("Each note the assistant creates or edits is saved first. Undo it from the answer, from the phone’s settings, or on the Access tab here."));
-    item("sparkles", t("Answers from your notes, by meaning"),
-      t("Its own step in the welcome now. Indexing is many times faster, saves as it goes, picks up where it stopped, and keeps itself current as you write."));
-    item("shield-check", t("A new phone needs your yes"),
-      t("Typing the code is no longer enough: a new device waits until you press «Allow» here, in Obsidian. Phones you had already connected keep working."));
-    item("message-circle", t("Tell us what is wrong"),
-      t("Complaints, ideas and «this does not work» — the Telegram bot @elton_feedback_bot. The link is on the Home tab."));
+    item("plug-zap", t("Your Claude or ChatGPT subscription"),
+      t("Claude Code or Codex can answer — no key, no balance. Settings → Connections → MCP."));
+    item("youtube", t("Send a link: a video or an article"),
+      t("Get the gist; for a video, with clickable time codes."));
+    item("image", t("Show it a screenshot"),
+      t("Paste, drop or attach a picture and ask about it."));
+    item("table", t("Tables that really open"),
+      t("Ask for a base or a Dataview list: it is checked before you see it."));
+    item("history", t("Every conversation, one click away"),
+      t("The clock button lists them all. Type / in the box for commands."));
+    item("book-open", t("A guide, chapter by chapter"),
+      t("Settings → Elton AI → Guide."));
     item("sliders-horizontal", t("Simpler settings"),
-      t("A Home tab with the state of everything, three levels of access instead of five switches, and the welcome tour whenever you want it."));
+      t("Fewer tabs, fewer switches. The phone, Telegram and MCP live under Connections."));
 
     const nav = c.createDiv({ cls: "oa-onb-nav" });
-    const tour = nav.createEl("button", { text: t("Take the tour") });
-    tour.onclick = () => { this.close(); new OnboardingModal(this.app, this.plugin).open(); };
+    const guide = nav.createEl("button", { text: t("Open the guide") });
+    guide.onclick = () => { this.close(); new GuideModal(this.app, this.plugin).open(); };
     // Someone upgrading never sees the welcome. If meaning is off for them,
     // this is the one step worth taking — straight to it.
     if (!this.plugin.settings.semanticSearch) {
       const setup = nav.createEl("button", { text: t("Set up search by meaning") });
-      setup.onclick = () => { this.close(); new OnboardingModal(this.app, this.plugin, "search").open(); };
+      setup.onclick = () => { this.close(); this.plugin.openIndex(); };
     }
     const done = nav.createEl("button", { cls: "mod-cta", text: t("Got it") });
     done.onclick = () => this.close();

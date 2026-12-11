@@ -1,6 +1,6 @@
 {
   "name": "elton-ai",
-  "version": "4.1.4",
+  "version": "5.0.0",
   "description": "Voice and text assistant for your Obsidian vault.",
   "main": "main.js",
   "private": true,
@@ -18,6 +18,8 @@
     "eslint": "^9.39.5",
     "eslint-plugin-obsidianmd": "^0.4.1",
     "globals": "^17.8.0",
-    "obsidian": "^1.13.1"
+    "linkedom": "^0.18.15",
+    "obsidian": "^1.13.1",
+    "yaml": "^2.9.1"
   }
 }

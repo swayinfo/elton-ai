@@ -268,7 +268,10 @@ class AIClient {
     };
     if (tools && tools.length) { body.tools = tools; body.tool_choice = "auto"; }
 
-    const res = await fetch(joinUrl(p.base, "/v1/chat/completions"), {
+    /* fetch, not requestUrl, on purpose and only here: requestUrl hands back
+       the whole body at once, so the answer could not appear word by word,
+       and it cannot be cancelled. Any failure falls back to requestUrl. */
+    const res = await window.fetch(joinUrl(p.base, "/v1/chat/completions"), {
       method: "POST",
       headers: this.headers(p, "/v1/chat/completions"),
       body: JSON.stringify(body),
@@ -418,7 +421,7 @@ class AIClient {
     const spoken = this.s.speechLang || LANG;
     const named = spoken === "ru" ? "Russian" : "English";
     const res = await this.post("/v1/chat/completions", {
-      model: p.id === "openai" ? "gpt-4o-mini" : "google/gemini-2.5-flash",
+      model: p.id === "openai" ? "gpt-4.1-mini" : MEDIA_MODEL,
       messages: [{
         role: "user",
         content: [
@@ -464,7 +467,7 @@ class AIClient {
     const p = this.profile(true);
     if (p.id === "local") throw new Error("no-cloud");
     const res = await this.post("/v1/chat/completions", {
-      model: p.id === "openai" ? "gpt-4o-mini" : "google/gemini-2.5-flash",
+      model: p.id === "openai" ? "gpt-4.1-mini" : MEDIA_MODEL,
       messages: [{
         role: "user",
         content: [
@@ -511,7 +514,7 @@ class AIClient {
     const script = spoken === "ru" ? " Write it in Cyrillic." : "";
     if (p.id === "openai") return this.transcribeDirect(p, base64Audio, format, spoken);
     const res = await this.post("/v1/chat/completions", {
-      model: "google/gemini-2.5-flash",
+      model: MEDIA_MODEL,
       messages: [{
         role: "user",
         content: [
@@ -641,7 +644,7 @@ class AIClient {
  * validated against the engine before the request goes out. */
 const TTS_PROFILES = {
   gemini: {
-    model: "google/gemini-3.1-flash-tts-preview",
+    model: "google/gemini-3.8-flash-lite-tts",
     format: "pcm",
     provider: "google",
     voices: ["Puck", "Charon", "Kore", "Fenrir", "Aoede", "Leda", "Orus", "Zephyr"],
@@ -670,29 +673,3 @@ function pickVoice(profile, wanted) {
 const VOICE_TONE =
   "A devoted, upbeat AI assistant. Warm and confident, with subtle dry wit. " +
   "A brisk, lively pace and crisp articulation — never flat, never monotone, never sleepy.";
-
-/* ============================================================
- *  Piper — local text-to-speech
- *
- *  Piper is a separate process the user installs once; we only
- *  talk to its HTTP interface. Kept deliberately dumb: if it isn't
- *  running we fall back to the system voice rather than nagging.
- * ========================================================== */
-async function piperSpeak(url, text) {
-  // POST with a JSON body rather than a query string: the text is arbitrary
-  // length and arbitrary script, and a body settles its encoding explicitly
-  // instead of leaving it to URL rules.
-  const res = await requestUrl({
-    url: String(url).replace(/\/+$/, "") + "/",
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ text }),
-    throw: false,
-  });
-  if (res.status < 200 || res.status >= 300) throw new Error(`Piper HTTP ${res.status}`);
-  return res.arrayBuffer;
-}
-
-async function piperAlive(url) {
-  try { await piperSpeak(url, "."); return true; } catch { return false; }
-}

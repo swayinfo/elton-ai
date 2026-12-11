@@ -704,7 +704,9 @@
   padding: 10px 12px;
   border-bottom: 1px solid var(--background-modifier-border);
 }
-.oa-chat-title { font-weight: 600; font-size: var(--font-ui-medium); color: var(--text-normal); }
+.oa-chat-title { font-weight: 600; font-size: var(--font-ui-medium); color: var(--text-normal); display: flex; align-items: center; gap: 7px; }
+.oa-chat-title .oa-mark { display: flex; color: var(--interactive-accent); }
+.oa-chat-title .oa-mark svg { width: 17px; height: 17px; }
 .oa-chat-headbtns { display: flex; gap: 2px; }
 .oa-icon-btn {
   display: flex;
@@ -745,7 +747,20 @@
   color: var(--text-on-accent);
   white-space: pre-wrap;
 }
+/* Obsidian's selection colour is a tint of the accent — invisible on the
+   accent bubble, so your own text looked unselectable. */
+.oa-bubble-user ::selection,
+.oa-bubble-user::selection { background: var(--text-on-accent); color: var(--interactive-accent); }
 .oa-bubble-group { align-self: flex-start; max-width: 94%; display: flex; flex-direction: column; gap: 3px; }
+/* The group already holds the width. A percentage on the bubble inside a
+   group that sizes itself to its content was 88% of its own width, so
+   «Думаю…» broke as «Дума / ю» with half the panel empty. */
+.oa-bubble-group > .oa-bubble { max-width: 100%; }
+.oa-typing-text { overflow-wrap: normal; word-break: normal; }
+/* A table keeps its numbers and short words whole ("2014", not "201 / 4");
+   when the columns do not fit, the table scrolls sideways inside the bubble. */
+.oa-bubble table { display: block; max-width: 100%; overflow-x: auto; }
+.oa-bubble table th, .oa-bubble table td { word-break: normal; overflow-wrap: normal; hyphens: none; }
 .oa-bubble-ai {
   border-bottom-left-radius: 6px;
   background: var(--background-secondary);
@@ -844,6 +859,16 @@
 .oa-ask-keys { margin-top: 8px; font-size: var(--font-ui-smaller); color: var(--text-faint); }
 .oa-ask-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .oa-ask.is-answered .oa-ask-row, .oa-ask.is-answered .oa-ask-keys { display: none; }
+/* «Удалить» and the like. Obsidian paints .mod-warning with
+   --background-modifier-error, which some light themes (Obsidianotion) make a
+   pale pink — under white text the word all but vanished. Our own solid red
+   does not depend on the theme. */
+button.mod-warning.oa-danger {
+  background-color: var(--text-error);
+  color: #fff;
+  border-color: transparent;
+}
+button.mod-warning.oa-danger:hover { background-color: var(--text-error); filter: brightness(0.92); }
 .oa-ask-verdict { margin-top: 10px; font-size: var(--font-ui-smaller); color: var(--text-muted); }
 
 /* ── composer ──────────────────────────────────────────────── */
@@ -1400,14 +1425,17 @@ body.is-mobile .oa-row-btn { width: 44px; height: 44px; }
 }
 .oa-scen-chip-emoji { font-size: 13px; line-height: 1; }
 
-/* The answer as it arrives: plain text, because half-written markdown renders
-   as noise that rearranges itself on every token. */
+/* The answer as it arrives, shaped like the finished one (renderDraft). */
 .oa-draft {
-  white-space: pre-wrap;
   color: var(--text-normal);
   line-height: 1.55;
 }
-.oa-draft::after {
+.oa-draft-gap { height: 0.6em; }
+.oa-draft-h { font-weight: 600; margin-top: 0.2em; }
+.oa-draft-li { display: flex; gap: 0.5em; padding-left: 0.4em; }
+.oa-draft-li.is-nested { padding-left: 1.8em; }
+.oa-draft-mark { color: var(--text-muted); flex: none; }
+.oa-draft > :last-child::after {
   content: "▌";
   color: var(--text-accent);
   animation: oa-caret 1s steps(2) infinite;
@@ -1797,3 +1825,321 @@ body.is-mobile .oa-gallery { grid-template-columns: 1fr 1fr; }
 .oa-approve-text { font-size: 13.5px; line-height: 1.55; color: var(--text-muted); max-width: 360px; }
 .oa-approve-row { display: flex; gap: 10px; margin-top: 8px; }
 .oa-cn-dev.is-pending { border-color: color-mix(in srgb, var(--text-warning) 45%, var(--background-modifier-border)); }
+
+/* ── 5.0: the index in a place of its own ─────────────────── */
+.oa-ix-modal { width: min(620px, 94vw); max-width: 620px; }
+.oa-ix-head { display: flex; align-items: center; gap: 14px; margin: 2px 0 4px; }
+.oa-ix-mark { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--interactive-accent) 14%, transparent); color: var(--interactive-accent); }
+.oa-ix-mark .svg-icon { width: 22px; height: 22px; }
+.oa-ix-headtext { flex: 1; min-width: 0; }
+.oa-ix-title { font-size: 17px; font-weight: 650; color: var(--text-normal); }
+.oa-ix-sub { font-size: 12.5px; line-height: 1.5; color: var(--text-muted); margin-top: 2px; }
+.oa-ix-card { margin: 8px 0 6px; padding: 14px 16px; border-radius: 14px;
+  border: 1px solid var(--background-modifier-border); background: var(--background-secondary); }
+.oa-ix-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.oa-ix-num-v { font-size: 22px; font-weight: 650; color: var(--text-normal); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.oa-ix-num-l { font-size: 12px; color: var(--text-muted); }
+.oa-ix-row { display: flex; align-items: center; gap: 12px; }
+.oa-ix-line { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-muted); }
+.oa-ix-row button { flex: 0 0 auto; }
+.oa-ix-try { display: flex; gap: 8px; margin: 6px 0; }
+.oa-ix-try input { flex: 1; min-width: 0; }
+.oa-ix-results { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
+.oa-ix-res { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+.oa-ix-res:hover { background: var(--background-modifier-hover); }
+.oa-ix-res-name { font-size: 13.5px; color: var(--text-normal); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oa-ix-res-path { grid-column: 1; font-size: 11.5px; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oa-ix-res-score { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.oa-ix-fold { margin: 14px 0 4px; border-top: 1px solid var(--background-modifier-border); padding-top: 10px; }
+.oa-ix-fold > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-muted); list-style: none; }
+.oa-ix-fold > summary::before { content: "›"; display: inline-block; width: 1em; transition: transform 150ms ease; }
+.oa-ix-fold[open] > summary::before { transform: rotate(90deg); }
+.oa-ix-explain p { font-size: 12.5px; line-height: 1.55; color: var(--text-muted); margin: 8px 0; }
+@media (max-width: 560px) { .oa-ix-row { flex-wrap: wrap; } .oa-ix-row button { width: 100%; } }
+
+/* ── 5.0: the guide ───────────────────────────────────────── */
+.oa-guide-prog { margin: 4px 0; }
+.oa-guide-prog-text { font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.oa-guide-top .oa-onb-bar { margin: 6px 0 0; }
+.oa-guide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; margin-top: 16px; }
+.oa-guide-ch { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; cursor: pointer;
+  border: 1px solid var(--background-modifier-border); background: var(--background-primary);
+  transition: border-color 150ms ease, background 150ms ease; }
+.oa-guide-ch:hover { border-color: var(--interactive-accent); }
+.oa-guide-ch-icon { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--interactive-accent) 12%, transparent); color: var(--interactive-accent); }
+.oa-guide-ch-icon .svg-icon { width: 18px; height: 18px; }
+.oa-guide-ch-body { flex: 1; min-width: 0; }
+.oa-guide-ch-title { font-size: 13.5px; font-weight: 600; color: var(--text-normal); }
+.oa-guide-ch-sub { font-size: 12px; line-height: 1.4; color: var(--text-muted); margin-top: 1px; }
+.oa-guide-ch-meta { flex: 0 0 auto; font-size: 11.5px; color: var(--text-faint); }
+.oa-guide-ch.is-read .oa-guide-ch-meta { color: var(--color-green, var(--interactive-accent)); }
+.oa-guide-ch.is-read .oa-guide-ch-icon { background: var(--background-secondary); color: var(--text-muted); }
+.oa-guide-crumb { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: var(--text-faint); margin-bottom: 6px; }
+.oa-guide-crumb-icon { display: inline-flex; }
+.oa-guide-crumb-icon .svg-icon { width: 14px; height: 14px; }
+.oa-guide-try { margin-top: 12px; text-align: center; }
+.oa-guide-try-label { font-size: 12px; color: var(--text-faint); margin-bottom: 6px; }
+.oa-guide-try-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.oa-guide-phrase { font-size: 12.5px; border-radius: 99px; padding: 4px 12px; height: auto; }
+.oa-guide-action { margin-top: 14px; text-align: center; }
+
+/* ── 5.0: an update is out ────────────────────────────────── */
+.oa-upd { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin: 0 0 14px; border-radius: 14px;
+  border: 1px solid var(--interactive-accent); background: color-mix(in srgb, var(--interactive-accent) 8%, var(--background-primary)); }
+.oa-upd.is-hidden { display: none; }
+.oa-upd-icon { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--interactive-accent); color: var(--text-on-accent); }
+.oa-upd-icon .svg-icon { width: 20px; height: 20px; }
+.oa-upd-body { flex: 1; min-width: 0; }
+.oa-upd-title { font-size: 14.5px; font-weight: 650; color: var(--text-normal); }
+.oa-upd-sub { font-size: 12.5px; line-height: 1.5; color: var(--text-muted); margin-top: 2px; }
+.oa-upd-link { font-size: 12.5px; color: var(--text-accent); }
+.oa-upd button { flex: 0 0 auto; }
+@media (max-width: 560px) { .oa-upd { flex-wrap: wrap; } .oa-upd button { width: 100%; } }
+/* Nothing to do is not a call to action: a finished index keeps its button
+   for the layout, but it must not look pressable. */
+.oa-ix-row button:disabled { background: var(--background-modifier-border); color: var(--text-muted); box-shadow: none; cursor: default; }
+.is-phone .oa-guide-top .oa-home-acts button { flex: 1 1 100%; }
+.is-phone .oa-guide-grid { grid-template-columns: 1fr; }
+/* Themes draw inputs as bare text on phones; this one has to read as a field. */
+.oa-ix-try input { border: 1px solid var(--background-modifier-border); background: var(--background-primary); border-radius: 10px; padding: 0 12px; min-height: 36px; }
+.oa-ix-try input:focus { border-color: var(--interactive-accent); }
+.oa-ix-try button { border: 1px solid var(--background-modifier-border); }
+
+/* ── 5.0: conversation history in the panel ───────────────── */
+.oa-chat { position: relative; }
+.oa-chat-ttl { flex: 1; min-width: 0; cursor: pointer; border-radius: 8px; padding: 2px 6px; margin: -2px -6px; }
+.oa-chat-ttl:hover { background: var(--background-modifier-hover); }
+.oa-chat-sub { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.oa-hist { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; background: var(--background-primary);
+  animation: oa-hist-in 180ms cubic-bezier(0.23, 1, 0.32, 1); }
+@keyframes oa-hist-in { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .oa-hist { animation: none; } }
+.oa-hist-head { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--background-modifier-border); }
+.oa-hist-title { flex: 1; font-weight: 600; font-size: var(--font-ui-medium); color: var(--text-normal); }
+.oa-hist-new { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; padding: 4px 10px; height: auto; border-radius: 99px; }
+.oa-hist-new .svg-icon { width: 14px; height: 14px; }
+.oa-hist-search { flex: 0 0 auto; position: relative; margin: 10px 12px 4px; }
+.oa-hist-search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); display: flex; color: var(--text-faint); pointer-events: none; }
+.oa-hist-search-icon .svg-icon { width: 14px; height: 14px; }
+.oa-hist-search input { width: 100%; padding-left: 30px; min-height: 34px; border-radius: 10px;
+  border: 1px solid var(--background-modifier-border); background: var(--background-secondary); }
+.oa-hist-search input:focus { border-color: var(--interactive-accent); }
+.oa-hist-list { flex: 1 1 auto; overflow-y: auto; padding: 4px 6px 10px; }
+.oa-hist-day { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-faint); padding: 12px 8px 4px; }
+.oa-hist-item { display: flex; align-items: center; gap: 6px; padding: 8px 8px; border-radius: 10px; cursor: pointer; }
+.oa-hist-item:hover { background: var(--background-modifier-hover); }
+.oa-hist-item.is-current { background: color-mix(in srgb, var(--interactive-accent) 12%, transparent); }
+.oa-hist-item.is-current .oa-hist-meta { color: var(--text-accent); }
+.oa-hist-body { flex: 1; min-width: 0; }
+.oa-hist-name { font-size: 13.5px; color: var(--text-normal); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oa-hist-meta { font-size: 11.5px; color: var(--text-faint); margin-top: 1px; font-variant-numeric: tabular-nums; }
+.oa-hist-open { flex: 0 0 auto; opacity: 0; transition: opacity 120ms ease; }
+.oa-hist-item:hover .oa-hist-open, .oa-hist-open:focus-visible { opacity: 1; }
+.is-mobile .oa-hist-open { opacity: 0.7; }
+.oa-hist-note { font-size: 12.5px; color: var(--text-muted); padding: 16px 10px; line-height: 1.5; }
+.oa-hist-foot { flex: 0 0 auto; font-size: 11.5px; color: var(--text-faint); padding: 8px 14px; border-top: 1px solid var(--background-modifier-border);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oa-hist-empty { margin: auto; max-width: 300px; text-align: center; padding: 24px 16px; font-size: 13px; line-height: 1.55; color: var(--text-muted);
+  display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.oa-hist-empty-icon { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--interactive-accent) 14%, transparent); color: var(--interactive-accent); }
+.oa-hist-empty-title { font-weight: 600; color: var(--text-normal); font-size: 14px; }
+
+/* ── 5.0: pictures in the chat ─────────────────────────────── */
+.oa-chat-clip { flex: 0 0 auto; width: 34px; height: 34px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  cursor: pointer; border: none; background: none; box-shadow: none; color: var(--text-muted); }
+.oa-chat-clip:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+.oa-chat-clip .svg-icon { width: 17px; height: 17px; }
+.oa-hidden-file { display: none; }
+.oa-tray { flex: 0 0 auto; display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 12px 2px; border-top: 1px solid var(--background-modifier-border); }
+.oa-tray.is-hidden { display: none; }
+.oa-tray + .oa-chat-bar { border-top: none; }
+.oa-thumb { position: relative; width: 64px; height: 64px; border-radius: 10px; overflow: hidden;
+  border: 1px solid var(--background-modifier-border); background: var(--background-secondary); animation: oaMsgIn 200ms cubic-bezier(0.2, 0, 0.2, 1) both; }
+.oa-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.oa-thumb-x { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: none; box-shadow: none;
+  display: grid; place-items: center; background: rgba(0, 0, 0, 0.6); color: #fff; cursor: pointer; }
+.oa-thumb-x .svg-icon { width: 12px; height: 12px; }
+.oa-bubble-user.has-pics { padding: 4px; }
+.oa-bubble-user.has-pics > div:last-child:not(.oa-bubble-pics) { padding: 5px 9px 4px; }
+.oa-bubble-pics { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.oa-bubble-pics img { display: block; max-width: 100%; max-height: 220px; border-radius: 12px; object-fit: contain; background: var(--background-primary); }
+.oa-chat.is-drop::after { content: ""; position: absolute; inset: 6px; z-index: 6; pointer-events: none; border-radius: 14px;
+  border: 2px dashed var(--interactive-accent); background: color-mix(in srgb, var(--interactive-accent) 8%, transparent); }
+/* The paperclip must not cost the input its width in a narrow sidebar. */
+.oa-chat-bar { gap: 4px; padding-left: 6px; }
+.oa-chat-clip { width: 28px; }
+.oa-chat-input::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── 5.0: MCP tab — who answers, and the vault for agents ──── */
+.oa-eng-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 6px 0 10px; }
+.oa-eng-opt { position: relative; padding: 12px 14px; border-radius: 14px; cursor: pointer; outline: none;
+  border: 1px solid var(--background-modifier-border); background: var(--background-secondary);
+  transition: border-color 150ms ease, background-color 150ms ease, transform 120ms ease; }
+.oa-eng-opt:hover { border-color: var(--background-modifier-border-hover); }
+.oa-eng-opt:active { transform: scale(0.985); }
+.oa-eng-opt:focus-visible { box-shadow: 0 0 0 2px var(--background-modifier-border-focus); }
+.oa-eng-opt.is-on { border-color: var(--interactive-accent); background: color-mix(in srgb, var(--interactive-accent) 8%, var(--background-secondary)); }
+.oa-eng-opt-top { display: flex; align-items: center; gap: 8px; }
+.oa-eng-opt-icon { display: grid; place-items: center; color: var(--text-muted); }
+.oa-eng-opt.is-on .oa-eng-opt-icon { color: var(--interactive-accent); }
+.oa-eng-opt-icon .svg-icon { width: 16px; height: 16px; }
+.oa-eng-opt-title { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; color: var(--text-normal); }
+.oa-eng-radio { flex: 0 0 auto; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--background-modifier-border-hover); }
+.oa-eng-opt.is-on .oa-eng-radio { border: 5px solid var(--interactive-accent); }
+.oa-eng-opt-sub { margin-top: 4px; font-size: 12px; line-height: 1.45; color: var(--text-muted); overflow-wrap: anywhere; }
+.oa-eng-st { margin-top: 8px; font-size: 11.5px; line-height: 1.4; color: var(--text-faint); }
+.oa-eng-st::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--text-faint); }
+.oa-eng-st.is-ok { color: var(--text-muted); }
+.oa-eng-st.is-ok::before { background: var(--color-green); }
+.oa-eng-st.is-warn::before { background: var(--color-orange); }
+.oa-eng-st a { color: var(--text-accent); }
+.oa-eng-st.is-shake { animation: oaShake 320ms ease; }
+@keyframes oaShake { 20%, 60% { transform: translateX(-3px); } 40%, 80% { transform: translateX(3px); } }
+.oa-eng-card .setting-item:first-child { border-top: none; padding-top: 0; }
+.oa-eng-pills { display: inline-flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--background-modifier-hover); flex-wrap: wrap; justify-content: flex-end; }
+.oa-eng-pill { height: auto; padding: 5px 10px; border-radius: 7px; border: none; box-shadow: none; background: none; color: var(--text-muted); font-size: 12.5px; cursor: pointer; }
+.oa-eng-pill.is-on { background: var(--background-primary); color: var(--text-normal); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+.oa-eng-pill:disabled { opacity: 0.45; cursor: default; }
+.oa-eng-test { margin: 2px 0 8px; padding: 9px 12px; border-radius: 10px; font-size: 13px; line-height: 1.5; background: var(--background-primary); color: var(--text-normal); }
+.oa-eng-test.is-hidden { display: none; }
+.oa-eng-test.is-bad { color: var(--text-error); }
+.oa-eng-facts { margin: 6px 0 4px; padding-left: 18px; font-size: 12.5px; line-height: 1.55; color: var(--text-muted); }
+.oa-eng-facts li { margin: 3px 0; }
+.oa-eng-url { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.oa-eng-url code { flex: 1; min-width: 0; padding: 7px 10px; border-radius: 8px; background: var(--background-primary); font-size: 12px; overflow-wrap: anywhere; user-select: all; }
+.oa-eng-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 6px; }
+.oa-eng-regen { margin-left: auto; color: var(--text-muted); }
+.oa-mcp-ask { white-space: pre-wrap; max-height: 260px; overflow: auto; padding: 10px 12px; border-radius: 8px; background: var(--background-secondary); font-size: 12.5px; }
+.is-phone .oa-eng-grid, .oa-set-body .oa-eng-grid { grid-template-columns: 1fr; }
+@media (min-width: 760px) { .oa-set-body .oa-eng-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .oa-eng-opt, .oa-eng-st.is-shake { transition: none; animation: none; } }
+/* Settings inside the engine block carry their own boxes in 1.15; a second box around them was a card in a card. */
+.oa-ix-card.oa-eng-card { background: none; border: none; padding: 0; margin: 4px 0 6px; }
+.oa-eng-pills { flex-wrap: nowrap; white-space: nowrap; }
+.is-phone .oa-eng-pills { flex-wrap: wrap; white-space: normal; }
+
+/* ── 5.0: «Connections» — one tab, three parts ─────────────── */
+.oa-seg { display: flex; gap: 3px; padding: 3px; margin: 2px 0 14px; border-radius: 12px; background: var(--background-modifier-hover); }
+.oa-settings .oa-seg .oa-seg-btn { position: relative; flex: 1 1 0; min-width: 0; height: 34px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  border: none; box-shadow: none; border-radius: 9px; background: transparent; color: var(--text-muted); font-size: 13px; font-weight: 500; cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, transform 120ms ease-out; }
+.oa-settings .oa-seg .oa-seg-btn:active { transform: scale(0.97); }
+@media (hover: hover) and (pointer: fine) { .oa-settings .oa-seg .oa-seg-btn:not(.is-on):hover { color: var(--text-normal); background: transparent; } }
+.oa-settings .oa-seg .oa-seg-btn.is-on { background: var(--background-primary); color: var(--text-normal); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
+.theme-dark .oa-settings .oa-seg .oa-seg-btn.is-on { background: var(--interactive-normal); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
+.oa-seg-icon { display: grid; place-items: center; }
+.oa-seg-icon .svg-icon { width: 15px; height: 15px; }
+.oa-seg-btn > span:not(.oa-seg-icon):not(.oa-seg-dot) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oa-seg-dot { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--color-green); }
+.is-phone .oa-settings .oa-seg .oa-seg-btn { font-size: 12.5px; padding: 0 6px; gap: 5px; }
+@media (prefers-reduced-motion: reduce) { .oa-settings .oa-seg .oa-seg-btn { transition: none; } }
+
+/* ── the Elton AI account card on Home ─────────────────────── */
+.oa-acct { margin: 14px 0 22px; padding: 14px 16px; border-radius: 14px;
+  border: 1px solid var(--background-modifier-border); background: var(--background-secondary); }
+.oa-acct-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.oa-acct-acts .oa-acct-note { flex-basis: 100%; }
+.oa-acct-note { font-size: 12.5px; line-height: 1.5; color: var(--text-muted); margin-top: 8px; }
+.oa-acct-amounts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.oa-acct-amounts input { width: 90px; }
+@media (max-width: 560px) { .oa-acct-acts button { flex: 1 1 100%; } }
+
+/* ── 5.0: the composer is one card, lifted off the bottom edge ─────────
+   The box used to sit flush on the panel's bottom line, with Obsidian's
+   floating status bar right under it in the right sidebar — it read as
+   "the very bottom of the screen". Now the field and its buttons are one
+   rounded card with air around it, the card lights up while you type, and
+   in the right sidebar it clears the status bar. */
+.oa-chat-bar {
+  margin: 4px 12px 14px;
+  padding: 5px 5px 5px 4px;
+  gap: 2px;
+  align-items: flex-end;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 16px;
+  background: var(--background-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+.oa-chat-bar:focus-within {
+  border-color: color-mix(in srgb, var(--interactive-accent) 55%, var(--background-modifier-border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--interactive-accent) 14%, transparent);
+}
+.oa-chat-bar textarea.oa-chat-input,
+.oa-chat-bar textarea.oa-chat-input:focus,
+.oa-chat-bar textarea.oa-chat-input:hover {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  min-height: 36px;
+  padding: 8px 4px;
+  font-size: var(--font-ui-medium);
+  cursor: text;
+}
+.oa-chat-bar .oa-chat-clip { width: 32px; height: 32px; padding: 0; border: none; background: none; box-shadow: none;
+  border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--text-muted); cursor: pointer; }
+.oa-chat-bar .oa-chat-clip:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.oa-chat-bar .oa-chat-mic { border: none; background: none; box-shadow: none; width: 32px; height: 32px; }
+.oa-chat-bar .oa-chat-mic:hover { background: var(--background-modifier-hover); }
+.oa-chat-bar .oa-chat-send { width: 32px; height: 32px; }
+.oa-chat-bar .oa-chat-mic:active, .oa-chat-bar .oa-chat-send:active, .oa-chat-bar .oa-chat-clip:active { transform: scale(0.94); }
+.oa-chat-note { padding: 0 18px 4px; }
+/* Right sidebar on a computer: the status bar floats over its bottom edge. */
+body:not(.is-mobile) .mod-right-split .oa-chat-bar { margin-bottom: 36px; }
+/* Some themes (Primary) size every button icon from their own --icon-size
+   and shrink these to a few pixels, or flatten the send button into their
+   own neutral button look. The composer's icons and colours are fixed here. */
+body .oa-chat .oa-chat-bar button > svg,
+body .oa-chat .oa-chat-bar button .svg-icon { --icon-size: 18px; width: 18px; height: 18px; min-width: 18px; flex: 0 0 auto; }
+body .oa-chat .oa-chat-bar .oa-chat-send > svg,
+body .oa-chat .oa-chat-bar .oa-chat-send .svg-icon { --icon-size: 16px; width: 16px; height: 16px; min-width: 16px; }
+body .oa-chat .oa-chat-bar button.oa-chat-send { background: var(--interactive-accent); color: var(--text-on-accent); box-shadow: none; border: none; }
+body .oa-chat .oa-chat-bar button.oa-chat-send:hover { background: var(--interactive-accent-hover); }
+body .oa-chat .oa-note-refresh > svg,
+body .oa-chat .oa-note-refresh .svg-icon { --icon-size: 13px; width: 13px; height: 13px; min-width: 13px; }
+body .oa-chat .oa-note-refresh { box-shadow: none; background: none; }
+body .oa-chat .oa-note-refresh:hover { background: var(--background-modifier-hover); }
+body .oa-chat .oa-chat-bar button.oa-chat-clip,
+body .oa-chat .oa-chat-bar button.oa-chat-mic:not(.is-live) { background: none; box-shadow: none; border: none; border-radius: 50%; }
+body .oa-chat .oa-chat-bar button.oa-chat-clip:hover,
+body .oa-chat .oa-chat-bar button.oa-chat-mic:not(.is-live):hover { background: var(--background-modifier-hover); }
+body .oa-chat .oa-chat-bar button.oa-chat-mic.is-live { background: var(--color-red); color: var(--text-on-accent); border: none; box-shadow: none; border-radius: 50%; }
+body .oa-chat .oa-chat-bar button.oa-chat-send { border-radius: 50%; }
+
+/* ── 5.0: an empty conversation centres the box; [[ list; waiting messages ── */
+.oa-chat-spacer { display: none; }
+.oa-chat.is-empty .oa-chat-log { flex: 1 1 0; justify-content: flex-end; }
+.oa-chat.is-empty .oa-chat-spacer { display: block; flex: 0.9 1 0; }
+.oa-chat.is-empty .oa-chat-empty { margin: auto 0 0; padding-bottom: 6px; }
+body:not(.is-mobile) .mod-right-split .oa-chat.is-empty .oa-chat-bar { margin-bottom: 14px; }
+.oa-note-acts:empty { display: none; }
+.oa-note-acts { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 8px; }
+.oa-note-acts-h { font-size: var(--font-ui-smaller); color: var(--text-muted); max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oa-note-acts-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+
+.oa-mention { position: absolute; left: 12px; right: 12px; z-index: 8; max-height: 260px; overflow-y: auto;
+  padding: 4px; border: 1px solid var(--background-modifier-border); border-radius: 12px;
+  background: var(--background-primary); box-shadow: var(--shadow-s), 0 6px 24px rgba(0, 0, 0, 0.12); }
+.oa-mention.is-hidden { display: none; }
+.oa-mention-row { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+.oa-mention-row.is-on { background: var(--background-modifier-hover); }
+.oa-mention-name { color: var(--text-normal); font-size: var(--font-ui-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oa-mention-dir { margin-left: auto; color: var(--text-faint); font-size: var(--font-ui-smaller); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.oa-mention-none { padding: 6px 10px; color: var(--text-faint); font-size: var(--font-ui-smaller); }
+
+.oa-bubble-user.is-queued { opacity: 0.55; }
+.oa-queued-mark { align-self: flex-end; margin-top: -6px; font-size: var(--font-ui-smaller); color: var(--text-faint); }
+
+/* The message box sizes itself to the text where the engine can (see grow()). */
+.oa-chat-bar textarea.oa-chat-input.is-self-sizing { field-sizing: content; height: auto; overflow-y: auto; }
+
+/* Unlimited, but the answer was paid for: a muted note with the switch. */
+.oa-paid-note { margin-top: 6px; font-size: var(--font-ui-smaller); color: var(--text-muted); line-height: 1.4; }
+.oa-paid-note button { margin-left: 4px; padding: 2px 8px; height: auto; font-size: var(--font-ui-smaller); }

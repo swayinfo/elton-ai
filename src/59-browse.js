@@ -12,8 +12,9 @@
 
 const BROWSE_KINDS = new Set(["vault.tree", "vault.note", "vault.feed", "vault.img", "vault.undo", "vault.changes", "vault.recent"]);
 
-/* Folders that are the vault's machinery rather than its content. */
-const BROWSE_SKIP_TOP = new Set([".obsidian", ".trash", ".git"]);
+/* Folders that are the vault's machinery rather than its content. The
+   config folder is added at run time: it is not always ".obsidian". */
+const BROWSE_SKIP_TOP = new Set([".trash", ".git"]);
 
 /* The same order Obsidian's explorer uses for names: digits as numbers, so
    "2. Areas" comes before "10. Archive", and case does not matter. */
@@ -51,7 +52,7 @@ class VaultBrowser {
   visible(path) {
     const p = String(path || "");
     const top = p.split("/")[0];
-    if (BROWSE_SKIP_TOP.has(top)) return false;
+    if (BROWSE_SKIP_TOP.has(top) || top === this.plugin.app.vault.configDir) return false;
     if (!this.s.canRead) return false;
     return this.V.inScope(p);
   }

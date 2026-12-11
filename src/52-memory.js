@@ -147,18 +147,22 @@ class ConversationMemory {
     let used = 0;
     for (let i = all.length - 1; i >= 0 && picked.length < maxTurns; i--) {
       const tr = all[i];
-      const size = tr.user.length + Math.min(tr.reply.length, 2500) + 200;
+      const size = tr.user.length + Math.min(tr.reply.length, picked.length ? 2500 : 6000) + 200;
       if (picked.length && used + size > maxChars) break;
       used += size;
       picked.unshift(tr);
     }
     const now = Date.now();
     const out = [];
-    for (const tr of picked) {
+    for (const [k, tr] of picked.entries()) {
       const age = now - (tr.at || now);
       const when = age > 3 * 3600e3 ? `[${memAgo(age)}] ` : "";
       out.push({ role: "user", content: when + tr.user });
-      let reply = tr.reply.length > 2500 ? tr.reply.slice(0, 2500) + " …" : tr.reply;
+      /* The last answer goes whole: «save this», «make it shorter» mean it.
+         Older ones are cut to save room, and say so — or the model reads the
+         cut as its own answer breaking off and tells the user it did. */
+      const cap = k === picked.length - 1 ? 6000 : 2500;
+      let reply = tr.reply.length > cap ? tr.reply.slice(0, cap) + " … [shortened in this history only; the user saw it in full]" : tr.reply;
       if (tr.status === "error") {
         reply = `[This turn FAILED before it was done${reply ? ": " + reply : ""}. The request above was NOT carried out.]`;
       } else if (tr.status === "cancelled") {

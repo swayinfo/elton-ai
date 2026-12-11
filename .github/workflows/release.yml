@@ -3,8 +3,8 @@
 # Both of them fetch exactly three files from the release assets —
 # main.js, manifest.json, styles.css — and ignore everything else in
 # the repository. So the release carries those three and nothing more:
-# the waiting sound and the Piper server are optional extras people
-# download by hand, and the plugin works without either.
+# the waiting sound is an optional extra people
+# download by hand, and the plugin works without it.
 #
 # Tag must match the version in manifest.json, with no "v" prefix:
 #   git tag 2.0.0 && git push origin 2.0.0
@@ -29,6 +29,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      # Only for the tests (a DOM and a YAML reader); nothing from here ships.
+      - run: npm ci
 
       - name: Build main.js from src/
         run: sh build.sh

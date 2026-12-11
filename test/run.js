@@ -507,6 +507,78 @@ function eq(actual, expected, name) {
       const p = mk("obsimind");
       eq(p.spend.line(), "", "без вызовов строки нет");
     }
+    // Безлимит: под ответом быстрой модели цены нет, под умной — есть.
+    {
+      const p = mk("obsimind");
+      p.spend.account = { plan: "unlim", unlim: { until: "2027-01-10", fastUsedPct: 3 } };
+      p.spend.add({ prompt_tokens: 50, completion_tokens: 20, cost: 0.0002 });
+      p.spend.turn.charged = 0;
+      eq(p.spend.line(), "", "Безлимит и ничего не списано — строки нет");
+      p.spend.turn.charged = 1.4;
+      p.spend.balance = 298.6;
+      ok(p.spend.line().includes("1.4"), "умная модель списала кредиты — строка есть");
+      p.spend.account = { plan: "free_old", unlim: null };
+      p.spend.turn.charged = 0;
+      ok(p.spend.line() !== "", "без Безлимита строка как раньше");
+    }
+    // Ссылка на оплату: ключ уходит только на base, отказ — словами.
+    {
+      const p = mk("obsimind");
+      p.settings.keys = { obsimind: "k".repeat(32) };
+      const b = new T.Billing(p);
+      let sent;
+      H.OBSIDIAN_STUB.requestUrl.fake = async (o) => { sent = o; return { status: 200, json: { ok: true, url: "https://pay.example/x" } }; };
+      const r = await b.link("unlim");
+      eq(r.url, "https://pay.example/x", "Безлимит: адрес оплаты");
+      ok(sent.url.endsWith("/api/key/unlim") && sent.url.startsWith("https://base.eltonlabs.org"), "Безлимит идёт на base");
+      ok(!("amount" in JSON.parse(sent.body)), "у Безлимита сумму назначает сервер");
+      await b.link("topup", { amount: 499.6 });
+      ok(sent.url.endsWith("/api/key/topup-direct") && JSON.parse(sent.body).amount === 500, "пополнение — своя сумма, целая");
+      H.OBSIDIAN_STUB.requestUrl.fake = async () => ({ status: 409, json: { error: "no_email" } });
+      eq((await b.link("unlim")).error, "no_email", "нет почты — просим почту");
+      H.OBSIDIAN_STUB.requestUrl.fake = async () => { throw new Error("net"); };
+      eq((await b.link("unlim")).error, "offline", "нет сети — не падает");
+      H.OBSIDIAN_STUB.requestUrl.fake = null;
+      ok(T.billingErrorText({ error: "email_taken" }).length > 10, "отказ объяснён словами");
+      p.settings.keys = {};
+      eq((await b.link("unlim")).error, "no_key", "без ключа никуда не ходит");
+    }
+    // Безлимит: первый раз — ответы на бесплатную модель (с «Вернуть»), дальше выбор за человеком;
+    // платная модель под Безлимитом помечается под ответом.
+    {
+      const p = mk("obsimind");
+      p.settings.models = { obsimind: "anthropic/claude-sonnet-5.5" };
+      p.saveSettings = async () => {};
+      p.billing = new T.Billing(p);
+      p.billing.onAccount({ plan: "unlim", unlim: { until: "2099-12-31", fastUsedPct: 3 } });
+      eq(p.settings.models.obsimind, "anthropic/claude-haiku-5.5", "Безлимит увиден — отвечает бесплатная модель");
+      eq(p.settings.unlimPrevModel, "anthropic/claude-sonnet-5.5", "прежняя модель запомнена");
+      p.settings.models.obsimind = "anthropic/claude-sonnet-5.5";
+      p.billing.onAccount({ plan: "unlim", unlim: { until: "2099-12-31", fastUsedPct: 3 } });
+      eq(p.settings.models.obsimind, "anthropic/claude-sonnet-5.5", "второй раз модель не трогается");
+      p.spend.account = { plan: "unlim", unlim: { until: "2099-12-31" } };
+      eq(p.spend.paidOnUnlim({ calls: 1, charged: 2.5 }), "claude-sonnet-5.5", "платный ответ под Безлимитом назван");
+      eq(p.spend.paidOnUnlim({ calls: 1, charged: 0 }), null, "бесплатный — молчим");
+      p.settings.models.obsimind = "anthropic/claude-haiku-5.5";
+      eq(p.spend.paidOnUnlim({ calls: 1, charged: 2.5 }), null, "модель из Безлимита — не про неё");
+      p.spend.account = { plan: null, unlim: null };
+      p.settings.models.obsimind = "anthropic/claude-sonnet-5.5";
+      eq(p.spend.paidOnUnlim({ calls: 1, charged: 2.5 }), null, "без Безлимита — обычная строка цены");
+    }
+    // Телефон просит ссылку: "topup:unlim" — Безлимит, "topup:500" — сумма.
+    {
+      const p = mk("obsimind");
+      const asked = [];
+      p.billing = { link: async (kind, o) => { asked.push([kind, o && o.amount]); return { url: "https://pay.example/" + kind }; } };
+      const cn = new T.ConnectorBridge(p);
+      const out = [];
+      cn.reply = async (ref, text) => { out.push(JSON.parse(text)); };
+      await cn.doTopup({ id: "a" }, "topup:unlim", "d1");
+      await cn.doTopup({ id: "b" }, "topup:500", "d1");
+      eq(asked[0][0], "unlim", "телефон оформляет Безлимит");
+      eq(asked[1][0] + ":" + asked[1][1], "topup:500", "и пополняет на сумму");
+      eq(out[0].url, "https://pay.example/unlim", "в ответе только адрес оплаты");
+    }
   }
 
   /* ── 9. The speaker actually gets through the whole answer ─
@@ -1032,6 +1104,7 @@ function eq(actual, expected, name) {
     const run = async (settings) => {
       made.length = 0; folders.length = 0;
       const plugin = H.fakePlugin(app, settings);
+      plugin.saveSettings = plugin.saveSettings || (async () => {});
       plugin.saveConversation = T.EltonAI.prototype.saveConversation.bind(plugin);
       await plugin.saveConversation([{ role: "user", content: "привет" }]);
       return { made, folders };
@@ -1185,7 +1258,7 @@ function eq(actual, expected, name) {
         eq(nov.filter((x) => x.file).length, 3, "найдены все три заметки месяца, а не последние изменённые");
         eq(nov[0].date, "2026-11-01", "от первого дня");
         eq(month.V.dailyNotesBetween("2026-11-30", "2026-11-01")[0].date, "2026-11-01", "даты наоборот — тот же порядок");
-        eq(month.V.dailyNotesBetween("2026-01-01", "2026-12-31").length, 92, "не больше 92 дней за раз");
+        eq(month.V.dailyNotesBetween("2026-01-01", "2026-12-31").length, 365, "целый год за раз"); eq(month.V.dailyNotesBetween("2025-01-01", "2026-12-31").length, 366, "но не больше 366 дней");
         const VB = T.VaultBridge;
         const note = "---\nДата: 2026-11-05\n---\n# Мои планы на день:\n- [ ] видео\n# Мысли\nХочу на концерт\n\nКупить плёнку\n# Итоги\nвсё";
         eq(VB.sectionOf(note, "мысль"), "Хочу на концерт\n\nКупить плёнку", "«мысль» находит «# Мысли» и только её текст");
@@ -1496,10 +1569,12 @@ function eq(actual, expected, name) {
     // the same way `t` reads it at runtime.
     const start = src.indexOf("const RU = {");
     const end = src.indexOf("\nlet LANG");
-    // 4.0 keeps its strings in a second table, merged in right after.
-    const v4s = src.indexOf("Object.assign(RU, {");
-    const v4e = v4s < 0 ? -1 : src.indexOf("\n});", v4s);
-    const table = src.slice(start, end) + (v4s < 0 ? "" : src.slice(v4s, v4e));
+    // Each release since 4.0 keeps its strings in a table of its own,
+    // merged in right after — read every one of them.
+    let table = src.slice(start, end);
+    for (let at = src.indexOf("Object.assign(RU, {"); at >= 0; at = src.indexOf("Object.assign(RU, {", at + 1)) {
+      table += src.slice(at, src.indexOf("\n});", at));
+    }
     const known = new Set();
     const kre = /"((?:[^"\\]|\\.)*)":/g;
     let k;
@@ -1549,7 +1624,7 @@ function eq(actual, expected, name) {
       T.setLang("en");
       plugin.applyLanguage();
       ok(before !== names.open, "названия команд меняются вместе с языком, без перезапуска");
-      eq(names.open, "Open the panel", "и это именно английское название");
+      eq(names.open, "Open the chat and type", "и это именно английское название");
       ok(tooltip.includes("Elton AI"), "подсказка иконки на ленте тоже обновляется");
     }
 
@@ -1598,6 +1673,40 @@ function eq(actual, expected, name) {
       cn.req = async () => { throw new Error("сеть в тестах недоступна"); };
       return { cn, made, replies, plugin };
     };
+
+    // 403 при создании ключа: не «нет связи: 403», а что не так с ключом.
+    {
+      const { cn, plugin } = build();
+      plugin.settings.keys = { obsimind: "k1" };
+      const calls = [];
+      let claimed = false;
+      cn.req = async (path) => {
+        calls.push(path.split("?")[0]);
+        if (path.startsWith("/api/devices")) return { devices: claimed ? [{ id: "q9", name: "Quick capture", seen: 5 }] : [] };
+        if (path === "/api/claim") { claimed = true; return { ok: true }; }
+        if (path === "/api/pair") { if (!claimed) throw new Error("403"); return { token: "tok" }; }
+        return {};
+      };
+      const r = await cn.makeQuickKey().catch((e) => e);
+      ok(calls.includes("/api/claim"), "на 403 хранилище закрепляется заново");
+      eq(r && r.token, "tok", "и ключ всё-таки создаётся");
+
+      const b2 = build();
+      b2.plugin.settings.keys = { obsimind: "плохой" };
+      b2.cn.req = async (path) => {
+        if (path.startsWith("/api/devices")) return { devices: [] };
+        throw new Error("403");
+      };
+      const e2 = await b2.cn.makeQuickKey().catch((e) => e);
+      eq(e2.message, T.ConnectorBridge.errorText("bad-key"), "ключ не узнан — так и сказано, без голого 403");
+
+      const b3 = build();
+      b3.plugin.settings.keys = {};
+      b3.cn.req = async (path) => { if (path.startsWith("/api/devices")) return { devices: [] }; throw new Error("403"); };
+      const e3 = await b3.cn.makeQuickKey().catch((e) => e);
+      eq(e3.message, T.ConnectorBridge.errorText("no-key"), "ключа нет вовсе — говорим, где его взять");
+      eq(T.ConnectorBridge.errorText("403"), T.ConnectorBridge.errorText("bad-key"), "голый 403 переводится в слова");
+    }
 
     // Сообщение от ключа кнопки: заметка есть, ассистента нет.
     {
@@ -2452,6 +2561,456 @@ function eq(actual, expected, name) {
     runner.touch("notes/n1.md");
     eq(runner.queue.size, 0, "с выключенным автообновлением ничего не копится");
     runner.dispose();
+  }
+
+  describe("5.0: обновления с GitHub");
+  {
+    eq([T.isNewerVersion("5.0.0", "4.1.4"), T.isNewerVersion("4.1.10", "4.1.9"), T.isNewerVersion("4.1.4", "4.1.4"), T.isNewerVersion("4.1", "4.1.0")],
+      [true, true, false, false], "версии сравниваются числами, а не строками");
+
+    const saved = [];
+    const plug = {
+      manifest: { id: "elton-ai", name: "Elton AI", version: "4.1.4" },
+      settings: { updateCheck: true, updateCheckAt: 0 },
+      saveSettings: async () => { saved.push(1); },
+      app: {},
+    };
+    const U = new T.UpdateChecker(plug);
+    let asked = 0;
+    U.fetchLatest = async () => { asked++; return { id: "elton-ai", version: "5.0.0", minAppVersion: "1.8.7" }; };
+    const m = await U.check();
+    ok(m && m.version === "5.0.0", "новая версия найдена");
+    eq(plug.settings.updateLatest, "5.0.0", "и запомнена для «Главной»");
+    await U.check();
+    eq(asked, 1, "второй раз за 12 часов в сеть не ходит");
+    const fresh = new T.UpdateChecker(plug);
+    ok((await fresh.check()) && fresh.latest.version === "5.0.0", "после перезапуска карточка берёт версию из памяти");
+
+    U.fetchLatest = async () => ({ id: "elton-ai", version: "4.1.4" });
+    eq(await U.check({ force: true }), null, "та же версия — обновления нет");
+    eq(plug.settings.updateLatest, "", "и память очищена");
+    H.OBSIDIAN_STUB.apiVersion = "1.15.1";
+    U.fetchLatest = async () => ({ id: "elton-ai", version: "9.0.0", minAppVersion: "99.0.0" });
+    eq(await U.check({ force: true }), null, "версию для более нового Obsidian не предлагает");
+    delete H.OBSIDIAN_STUB.apiVersion;
+
+    // Кнопка: сам плагин ничего не ставит (правила каталога) — открывает
+    // свою страницу в «Сторонних плагинах», где «Обновить» у Obsidian.
+    const calls = [];
+    const installs = [];
+    plug.app = { plugins: { installPlugin: async () => { installs.push(1); return true; } } };
+    const prevOpen = global.window.open;
+    global.window.open = (u) => calls.push(u);
+    U.latest = { id: "elton-ai", version: "5.0.0" };
+    eq(await U.install(), true, "кнопка срабатывает");
+    eq(calls, ["obsidian://show-plugin?id=elton-ai"], "открывает страницу плагина в каталоге");
+    eq(installs.length, 0, "и не устанавливает ничего сам");
+    global.window.open = prevOpen;
+
+    const told = [];
+    plug.settings.updateToldFor = "";
+    U.check = async () => { U.latest = { version: "5.0.0" }; return U.latest; };
+    await U.startup();
+    told.push(plug.settings.updateToldFor);
+    eq(told, ["5.0.0"], "о версии сообщает один раз");
+  }
+
+  describe("5.0: история разговоров");
+  {
+    const msgs = [
+      { role: "user", content: "что я писал про сон?" },
+      { role: "assistant", content: "Вот что нашёл:\n\n**Важно:** ложиться до 23.\n\n- пункт" },
+      { role: "user", content: "а про бег?" },
+      { role: "assistant", content: "5 км по утрам." },
+    ];
+    const meta = { user: "Элтон", assistant: "Elton AI", created: "2026-12-11T10:00:00.000Z" };
+    const note = T.conversationToNote(msgs, meta);
+    ok(/^<!-- elton-ai:conversation \{/.test(note), "первая строка — скрытый комментарий, не свойство");
+    const back = T.noteToConversation(note);
+    eq(back.messages, msgs, "заметка читается обратно слово в слово — и жирный «Важно:» внутри ответа не рвёт его");
+    eq(back.meta.created, meta.created, "дата начала разговора сохраняется");
+
+    const old = "**Вы:** привет\n\n**Джарвис:** здравствуйте\n\n**Вы:** как дела";
+    const o = T.noteToConversation(old);
+    eq(o.messages.map((m) => m.role), ["user", "assistant", "user"], "старые заметки (до 5.0) тоже читаются — кто есть кто, по порядку");
+    eq(T.noteToConversation("просто заметка без реплик"), null, "обычная заметка разговором не считается");
+
+    T.setLang("ru");
+    eq([1, 2, 5, 11, 21, 22, 25].map((n) => T.messageCount(n)),
+      ["1 сообщение", "2 сообщения", "5 сообщений", "11 сообщений", "21 сообщение", "22 сообщения", "25 сообщений"], "склонения по-русски");
+    T.setLang("en");
+    eq([1, 3].map((n) => T.messageCount(n)), ["1 message", "3 messages"], "и по-английски");
+
+    // Сохранение: «+» начинает новую заметку, а не пишет поверх старой.
+    const files = new Map();
+    const app = H.fakeApp ? H.fakeApp() : {};
+    app.vault = app.vault || {};
+    app.vault.getAbstractFileByPath = (p) => (files.has(p) ? Object.assign(new H.TFile(p), { stat: { mtime: 1, ctime: 1 } }) : null);
+    app.vault.create = async (p, body) => { files.set(p, body); };
+    app.vault.modify = async (f, body) => { files.set(f.path, body); };
+    app.vault.createFolder = async () => {};
+    const plugin = H.fakePlugin(app, { assistantName: "Elton AI", userName: "Элтон", conversationFolder: "Чаты" });
+    plugin.saveSettings = async () => {};
+    plugin.vault = plugin.vault || {};
+    plugin.vault.ensureFolder = async () => {};
+    plugin.saveConversation = T.EltonAI.prototype.saveConversation.bind(plugin);
+    plugin.forgetConversationNote = T.EltonAI.prototype.forgetConversationNote.bind(plugin);
+    await plugin.saveConversation(msgs.slice(0, 2));
+    const first = plugin.settings.convPath;
+    await plugin.saveConversation(msgs);
+    eq(files.size, 1, "продолжение разговора пишется в ту же заметку");
+    eq(T.noteToConversation(files.get(first)).messages.length, 4, "и целиком");
+    await plugin.forgetConversationNote();
+    plugin.settings.convPath === "" || ok(false, "«+» отпускает заметку");
+    const origNow = Date.now;
+    await plugin.saveConversation([{ role: "user", content: "новая тема" }, { role: "assistant", content: "ок" }]);
+    eq(files.size, 2, "после «+» — новая заметка");
+    eq(T.noteToConversation(files.get(first)).messages.length, 4, "а старая цела");
+    ok(plugin.settings.convPath !== first && /\(2\)\.md$|\.md$/.test(plugin.settings.convPath), "имя не совпадает со старым: " + plugin.settings.convPath);
+    Date.now = origNow;
+  }
+
+  describe("5.0: модели");
+  {
+    const s1 = { models: { obsimind: "google/gemini-2.5-flash", openrouter: "anthropic/claude-sonnet-4.5", openai: "gpt-4.1-mini", local: "qwen2.5:3b" }, fastModel: "google/gemini-2.5-flash" };
+    const moved = T.migrateModels(s1);
+    eq(s1.models.obsimind, "google/gemini-3.5-flash-lite", "снятая gemini-2.5-flash заменена — как на прокси");
+    eq(s1.models.openrouter, "anthropic/claude-sonnet-5.5", "старая модель по умолчанию поднята до Sonnet 5.5");
+    eq([s1.models.openai, s1.models.local], ["gpt-4.1-mini", "qwen2.5:3b"], "живые модели не тронуты");
+    eq(s1.fastModel, "google/gemini-3.5-flash-lite", "быстрая модель тоже лечится");
+    eq(moved.length, 3, "о каждой замене сказано");
+    s1.models.openrouter = "anthropic/claude-sonnet-4.5";
+    eq(T.migrateModels(s1), [], "Sonnet 4.5, выбранную после обновления, второй раз не трогает");
+    s1.models.obsimind = "google/gemini-2.5-pro";
+    eq(T.migrateModels(s1), [["google/gemini-2.5-pro", "google/gemini-3.1-pro-preview"]], "а снятые меняет всегда");
+    const all = T.modelChoices("obsimind").map((m) => m.id);
+    ok(!all.some((id) => T.RETIRED_MODELS[id]), "в списке нет снятых моделей");
+    ok(all.includes("anthropic/claude-opus-5.5") && all.includes("anthropic/claude-sonnet-5.5"), "Opus 5.5 и Sonnet 5.5 в списке");
+    ok(!T.RETIRED_MODELS[T.MEDIA_MODEL], "голос и фото идут не через снятую модель");
+  }
+
+    describe("5.0: MCP и ответы через подписку");
+  {
+    const plat = H.OBSIDIAN_STUB.Platform;
+    plat.isDesktopApp = true;
+    global.window.require = require;
+    const settings = Object.assign({}, T.DEFAULT_SETTINGS, {
+      canRead: true, canCreate: false, canEdit: false, webSearch: false, provider: "obsimind",
+      mcp: { serve: true, port: 27299, token: "ab".repeat(16) }, engineModel: { claude: "", codex: "" }, enginePath: { claude: "", codex: "" },
+    });
+    const ran = [];
+    const plugin = {
+      settings, manifest: { version: "5.0.0" }, app: {},
+      ai: { skillIndex: async () => [], isConfigured: () => true, hasCloud: () => true },
+      // buildTools asks the vault about daily notes and templates; "" for all of it.
+      vault: new Proxy({}, { get: () => () => "" }), journal: null, saveSettings: async () => {},
+    };
+    settings._skillIndex = [];
+    const srv = new T.VaultMcpServer(plugin);
+    plugin.mcp = srv;
+    const fakeAgent = { acted: false, runTool: async (name, args, o) => { ran.push([name, args]); o.onEvent({ kind: "action", text: "ищу" }); return "нашёл: " + args.query; } };
+    const events = [];
+    const token = srv.register({ agent: fakeAgent, onEvent: (e) => events.push(e.text), confirm: async () => false });
+
+    const init = await srv.dispatch({ id: 1, method: "initialize", params: { protocolVersion: "2025-11-25" } }, {});
+    eq(init.result.protocolVersion, "2025-11-25", "знакомая версия протокола возвращается как есть");
+    const old = await srv.dispatch({ id: 1, method: "initialize", params: { protocolVersion: "1999-01-01" } }, {});
+    ok(/^20\d\d-/.test(old.result.protocolVersion), "незнакомая — предлагаем свою");
+    const list = (await srv.dispatch({ id: 2, method: "tools/list" }, {})).result.tools.map((x) => x.name);
+    ok(list.includes("search_notes"), "инструменты плагина видны агенту");
+    ok(!list.includes("create_note") && !list.includes("delete_note"), "выключенное в доступе не существует и для агента");
+    const call = (await srv.dispatch({ id: 3, method: "tools/call", params: { name: "search_notes", arguments: { query: "сон" } } }, srv.contextFor(token))).result;
+    eq(call.content[0].text, "нашёл: сон", "вызов идёт в инструмент плагина");
+    eq(events, ["ищу"], "и его ход виден в панели ответа");
+    const no = (await srv.dispatch({ id: 4, method: "tools/call", params: { name: "delete_note", arguments: { path: "x" } } }, srv.contextFor(token))).result;
+    ok(no.isError && ran.length === 1, "выключенный инструмент не вызывается даже по имени");
+    eq((await srv.dispatch({ id: 5, method: "nope" }, {})).error.code, -32601, "неизвестный метод — ошибка JSON-RPC");
+
+    // По-настоящему, через HTTP.
+    await srv.ensure();
+    const http = require("http");
+    const post = (path, body, headers = {}) => new Promise((resolve) => {
+      const req = http.request({ host: "127.0.0.1", port: srv.port, path, method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, headers) }, (res) => {
+        let d = ""; res.on("data", (c) => d += c); res.on("end", () => resolve({ status: res.statusCode, body: d }));
+      });
+      req.end(JSON.stringify(body));
+    });
+    const r1 = await post("/mcp/" + settings.mcp.token, { jsonrpc: "2.0", id: 1, method: "tools/list" });
+    ok(r1.status === 200 && JSON.parse(r1.body).result.tools.length > 0, "внешний агент по адресу с ключом получает инструменты");
+    eq((await post("/mcp/" + "cd".repeat(16), { jsonrpc: "2.0", id: 1, method: "tools/list" })).status, 401, "чужой ключ — отказ");
+    eq((await post("/mcp/" + settings.mcp.token, { jsonrpc: "2.0", id: 1, method: "tools/list" }, { Origin: "https://evil.example" })).status, 403, "из браузера — отказ, даже с ключом");
+    eq((await post("/mcp", { jsonrpc: "2.0", id: 1, method: "ping" }, { Authorization: "Bearer " + token })).status, 200, "ключ ответа принимается и в заголовке");
+    eq((await post("/mcp/" + settings.mcp.token, { jsonrpc: "2.0", method: "notifications/initialized" })).status, 202, "уведомления — 202 без тела");
+    settings.mcp.serve = false;
+    eq((await post("/mcp/" + settings.mcp.token, { jsonrpc: "2.0", id: 1, method: "ping" })).status, 401, "выключили — внешний адрес больше не пускает");
+    srv.unregister(token);
+    srv.stop();
+
+    // Что печатают программы.
+    let st = { draft: "", final: null, error: null };
+    const deltas = [];
+    const od = (p, w) => deltas.push(w);
+    for (const l of [
+      { type: "system", subtype: "init", model: "claude-opus-5-5", mcp_servers: [{ name: "elton", status: "connected" }] },
+      { type: "stream_event", event: { type: "message_start" } },
+      { type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "Посмотрю…" } } },
+      { type: "stream_event", event: { type: "content_block_start", content_block: { type: "tool_use", name: "mcp__elton__search_notes" } } },
+      { type: "stream_event", event: { type: "message_start" } },
+      { type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "В 22:30." } } },
+      { type: "result", subtype: "success", is_error: false, result: "В 22:30." },
+    ]) st = T.readClaudeLine(st, JSON.stringify(l), od);
+    eq([st.final, st.error, st.model], ["В 22:30.", null, "claude-opus-5-5"], "Claude: ответ — итог, а не «посмотрю»");
+    ok(deltas.includes("") && deltas[deltas.length - 1] === "В 22:30.", "черновик до инструмента стирается");
+    {
+      const said = [];
+      T.readClaudeLine({ draft: "", onAction: (x) => said.push(x) }, JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", name: "WebSearch", input: { query: "полумарафон" } }] } }));
+      T.readCodexLine({ draft: "", onAction: (x) => said.push(x) }, JSON.stringify({ type: "item.started", item: { type: "web_search", query: "курс" } }));
+      ok(said.length === 2 && /полумарафон/.test(said[0]) && /курс/.test(said[1]), "поиск в интернете самим движком виден на экране");
+    }
+    st = T.readClaudeLine({ draft: "" }, JSON.stringify({ type: "result", subtype: "success", is_error: true, result: "Invalid API key · Please run /login" }));
+    ok(/вход|signed in/i.test(T.engineErrorText("claude", st.error)), "нет входа — так и сказано");
+    let cx = { draft: "", final: null, error: null };
+    for (const l of [
+      { type: "item.completed", item: { type: "agent_message", text: "Найду в заметках." } },
+      { type: "item.started", item: { type: "mcp_tool_call", server: "elton", tool: "search_notes" } },
+      { type: "item.completed", item: { type: "agent_message", text: "5 декабря — в 22:30." } },
+      { type: "turn.completed" },
+    ]) cx = T.readCodexLine(cx, JSON.stringify(l));
+    eq([cx.final, cx.done], ["5 декабря — в 22:30.", true], "Codex: ответ — последнее сообщение");
+    ok(/лимит|limit/i.test(T.engineErrorText("codex", "You've hit your usage limit")), "лимит подписки — словами");
+
+    // Как запускаются: только наш сервер, без своих инструментов.
+    const ca = T.claudeArgs({ configPath: "c.json", systemPath: "s.md", model: "", native: false });
+    eq(ca[ca.indexOf("--tools") + 1], "", "у Claude Code выключены все свои инструменты");
+    ok(ca.includes("--strict-mcp-config") && ca[ca.indexOf("--setting-sources") + 1] === "", "чужие MCP-серверы и хуки пользователя не подхватываются");
+    eq(ca[ca.indexOf("--allowedTools") + 1], "mcp__elton__*", "разрешены только инструменты хранилища");
+    ok(T.claudeArgs({ configPath: "c", systemPath: "s", native: true }).join(" ").includes("WebSearch"), "веб-поиск — только если он разрешён в доступе");
+    const xa = T.codexArgs({ url: "http://127.0.0.1:1/mcp/x", dir: "d", model: "", native: false, instructions: "be kind" }).join(" ");
+    ok(xa.includes("features.shell_tool=false") && xa.includes("features.unified_exec=false"), "у Codex нет терминала");
+    ok(xa.includes("approval_policy=\"never\"") && xa.includes("default_tools_approval_mode=\"approve\""), "инструменты хранилища без ручного одобрения");
+    ok(xa.includes("web_search=\"disabled\""), "веб-поиск Codex выключен, если выключен в доступе");
+
+    // Голос: бесплатный по умолчанию, прежний — при возврате.
+    const vs = { engine: "", ttsEngine: "cloud", ttsBeforeEngine: "" };
+    const vp = { settings: vs, saveSettings: async () => {}, mcp: { sync: async () => {} } };
+    await T.chooseEngine(vp, "claude");
+    eq([vs.engine, vs.ttsEngine], ["claude", "system"], "выбрали Claude Code — голос системный, бесплатный");
+    await T.chooseEngine(vp, "codex");
+    eq(vs.ttsEngine, "system", "смена программы голос не трогает");
+    await T.chooseEngine(vp, "api");
+    eq([vs.engine, vs.ttsEngine], ["", "cloud"], "вернулись к модели — вернулся и прежний голос");
+
+    eq(T.makeAgent({ settings: { engine: "" } }).constructor.name, "Agent", "по умолчанию — обычный агент");
+    eq(T.makeAgent({ settings: { engine: "claude" } }).constructor.name, "CliAgent", "с подпиской — агент через программу");
+    plat.isDesktopApp = false;
+    eq(T.engineOf({ engine: "claude" }), "", "на телефоне программы нет — отвечает модель из вкладки ИИ");
+    plat.isDesktopApp = true;
+    const tr = T.transcriptFor([{ role: "user", content: "привет" }, { role: "assistant", content: "здравствуйте" }, { role: "tool", content: "x" }], { settings: { userName: "Элтон", assistantName: "Elton AI" } });
+    ok(tr.includes("Элтон: привет") && tr.includes("Elton AI: здравствуйте") && !tr.includes("x\n"), "прошлые реплики едут с вопросом");
+  }
+
+    describe("5.0: гайд");
+  {
+    const chapters = T.guideChapters();
+    ok(chapters.length >= 8, `глав: ${chapters.length}`);
+    ok(chapters.every((c) => c.id && c.icon && c.title && c.pages.length), "у каждой главы есть иконка, название и страницы");
+    ok(chapters.every((c) => c.pages.every((p) => p.title && p.text.length)), "на каждой странице есть заголовок и текст");
+    eq(new Set(chapters.map((c) => c.id)).size, chapters.length, "id глав не повторяются — по ним помечается прочитанное");
+    const tabs = ["home", "guide", "ai", "voice", "access", "index", "scenarios", "connector", "telegram", "mcp", "apify", "connections"];
+    const bad = [];
+    for (const c of chapters) for (const p of c.pages) if (p.action && p.action.tab && !tabs.includes(p.action.tab)) bad.push(p.action.tab);
+    eq(bad, [], "кнопки ведут только на существующие вкладки");
+  }
+
+  describe("5.0: YouTube по ссылке");
+  {
+    const id = "dQw4w9WgXcQ";
+    for (const u of [`https://www.youtube.com/watch?v=${id}`, `https://youtu.be/${id}?si=abc`, `https://m.youtube.com/watch?feature=x&v=${id}`,
+      `https://www.youtube.com/shorts/${id}`, `https://youtube.com/live/${id}`]) eq(T.youtubeId(u), id, "ссылка вида " + u.split("/")[2] + "…");
+    eq(T.youtubeId("https://example.com/watch?v=" + id), "", "чужой сайт — не YouTube");
+    const lines = T.transcriptLines([{ text: "Привет", start: 0 }, { text: "сегодня", start: 10 }, { text: "о сне", start: 26 }, { text: "дальше", offset: 3725 }]);
+    eq(lines[0], "[0:00] Привет сегодня о сне", "реплики склеиваются по полминуты");
+    eq(lines[1], "[1:02:05] дальше", "часы в таймкоде, если видео длинное");
+    const brief = T.youtubeBrief("https://youtu.be/" + id, id, { title: "Про сон", data: [{ text: "раз", start: 0 }] });
+    ok(brief.includes("Про сон") && brief.includes(`https://youtu.be/${id}?t=`) && brief.includes("[0:00] раз"), "модель получает название, формат таймкодов и расшифровку");
+    ok(T.youtubeBrief("u", id, { data: [] }).includes("no transcript"), "без субтитров — честно говорит, что прочитать нельзя");
+    const big = Array.from({ length: 4000 }, (_, i) => ({ text: "слово ".repeat(5), start: i * 30 }));
+    const long = T.youtubeBrief("u", id, { data: big });
+    ok(long.length < 64000 && long.includes("longer"), "длинная расшифровка обрезается до лимита и об этом сказано");
+    ok(T.LONG_RESULT_TOOLS.has("watch_youtube"), "результат инструмента не режется до 8000 знаков");
+
+    const noKey = await T.youtubeTool({ settings: { apifyKey: "" } }, "https://youtu.be/" + id);
+    ok(noKey.includes("Apify") && noKey.includes("YouTube"), "без ключа — объясняет, где его взять");
+    eq((await T.youtubeTool({ settings: { apifyKey: "k" } }, "https://example.com")).includes("YouTube"), true, "не ссылка на видео — просит правильную");
+    const sent = [];
+    const answer = (status, json) => { H.OBSIDIAN_STUB.requestUrl.fake = async (o) => { sent.push(o); return { status, json }; }; };
+    answer(200, [{ title: "Видео", data: [{ text: "привет", start: 5 }] }]);
+    const okRes = await T.youtubeTool({ settings: { apifyKey: " секрет " } }, "https://youtu.be/" + id);
+    ok(okRes.includes("[0:05] привет"), "с ключом — приходит расшифровка");
+    ok(sent[0].url.includes("pintostudio~youtube-transcript-scraper") && !sent[0].url.includes("секрет"), "актор тот же, что в media-summary; ключ не в адресе");
+    eq(sent[0].headers.Authorization, "Bearer секрет", "ключ — в заголовке, без пробелов");
+    eq(JSON.parse(sent[0].body).videoUrl, `https://www.youtube.com/watch?v=${id}`, "в Apify уходит чистая ссылка");
+    answer(401, null); ok((await T.youtubeTool({ settings: { apifyKey: "k" } }, id.length && "https://youtu.be/" + id)).includes("rejected the key"), "401 — проверить ключ");
+    answer(403, null); ok((await T.youtubeTool({ settings: { apifyKey: "k" } }, "https://youtu.be/" + id)).includes("Approve"), "403 — подсказка про разрешение в Apify");
+    answer(402, null); ok((await T.youtubeTool({ settings: { apifyKey: "k" } }, "https://youtu.be/" + id)).includes("credit"), "402 — кончился кредит");
+    H.OBSIDIAN_STUB.requestUrl.fake = null;
+    const tools = T.buildTools(Object.assign({}, T.DEFAULT_SETTINGS, { canRead: false, webSearch: false, _skillIndex: [] }), { vault: new Proxy({}, { get: () => () => "" }) });
+    ok(tools.some((x) => x.function.name === "watch_youtube"), "инструмент есть всегда, даже без ключа");
+  }
+
+  describe("5.0: ответ печатается уже оформленным");
+  {
+    const mk = (tag = "div", cls = "") => {
+      const e = { tag, cls, kids: [], text: "",
+        empty() { e.kids = []; }, addClass(c) { e.cls += " " + c; },
+        appendText(t) { e.kids.push({ tag: "#text", text: t, kids: [] }); },
+        createEl(t, o = {}) { const k = mk(t, o.cls || ""); if (o.text) k.appendText(o.text); e.kids.push(k); return k; },
+        createDiv(o = {}) { return e.createEl("div", o); }, createSpan(o = {}) { return e.createEl("span", o); } };
+      return e;
+    };
+    const flat = (e) => e.tag === "#text" ? e.text : e.kids.map(flat).join("");
+    const find = (e, pred, out = []) => { if (pred(e)) out.push(e); e.kids.forEach((k) => find(k, pred, out)); return out; };
+    const root = mk();
+    T.renderDraft(root, "## Итоги года\n\n- **Переезд** — сделан в [[Переезд|мае]]\n- Подкаст: 4 выпуска, см. [сайт](https://x.ru)\n\nИ ещё **не");
+    const all = flat(root);
+    ok(!all.includes("**") && !all.includes("##") && !all.includes("[["), "разметка не видна: " + all);
+    eq(find(root, (e) => e.tag === "strong").map(flat).join("|"), "Переезд", "закрытый жирный — жирный, незакрытый ждёт пару");
+    ok(all.includes("мае") && all.includes("сайт") && all.endsWith("И ещё не"), "ссылки показаны текстом");
+    eq(find(root, (e) => / oa-draft-li| ?oa-draft-li/.test(" " + e.cls)).length, 2, "пункты списка");
+    const r2 = mk(); T.renderDraft(r2, "Смотрите [[Подка");
+    eq(flat(r2), "Смотрите ", "недописанная ссылка не мигает");
+  }
+
+  describe("5.0: «сохрани это» видит весь последний ответ");
+  {
+    const m = Object.create(T.ConversationMemory.prototype);
+    const long = (c) => c.repeat(4000);
+    m.turns = async () => [
+      { user: "старый", reply: long("a"), at: Date.now() },
+      { user: "подведи год", reply: long("b") + "КОНЕЦ", at: Date.now() },
+    ];
+    const msgs = await m.messages("panel", "main");
+    const last = msgs[msgs.length - 1].content, old = msgs[1].content;
+    ok(last.endsWith("КОНЕЦ"), "последний ответ целиком");
+    ok(old.length < 2700 && old.includes("the user saw it in full"), "старый сокращён и помечен, что сокращён только в истории");
+  }
+
+  describe("5.0: статьи по ссылке");
+  {
+    const html = `<html><head><title>Сон и кофе</title><meta property="og:title" content="Кофе после обеда"></head><body><nav>Меню сайта</nav><article><h1>Кофе после обеда</h1><p>${"Кофеин держится в крови пять-шесть часов, поэтому чашка в пять вечера мешает уснуть. ".repeat(3)}</p><ul><li>Последний кофе — до 14:00</li></ul></article><footer>Подвал</footer><script>alert(1)</script></body></html>`;
+    const p = T.pageText(html);
+    eq(p.title, "Кофе после обеда", "заголовок — из og:title");
+    ok(p.text.includes("## Кофе после обеда") && p.text.includes("- Последний кофе") && !p.text.includes("Меню сайта") && !p.text.includes("alert"), "берётся текст статьи, без меню, подвала и скриптов");
+    ok(T.articleBrief("https://x.ru/a", "Т", "коротко").includes("Could not get readable text"), "пустая страница — честно говорит");
+    ok(T.LONG_RESULT_TOOLS.has("read_article"), "результат не режется до 8000");
+    const sent = [];
+    const fake = (fn) => { H.OBSIDIAN_STUB.requestUrl.fake = async (o) => { sent.push(o); return fn(o); }; };
+    fake(() => ({ status: 200, text: html }));
+    let r = await T.articleTool({ settings: { apifyKey: "" } }, "https://example.com/coffee");
+    ok(r.includes("Кофеин держится") && r.includes("https://example.com/coffee"), "без ключа — плагин читает страницу сам");
+    eq(sent.length, 1, "и в Apify ничего не уходит");
+    sent.length = 0;
+    fake((o) => o.url.includes("apify") ? { status: 200, json: [{ url: "https://example.com/coffee", markdown: "# Кофе\n" + "Текст статьи из краулера. ".repeat(10), metadata: { title: "Кофе" } }] } : { status: 500 });
+    r = await T.articleTool({ settings: { apifyKey: "k" } }, "https://example.com/coffee");
+    ok(r.includes("Текст статьи из краулера") && sent.some((o) => o.url.includes("website-content-crawler")), "страница без текста + ключ — тот же актор, что в media-summary");
+    sent.length = 0;
+    fake(() => ({ status: 200, text: html.replace("<p>", "<p>" + "Длинный текст статьи. ".repeat(40)) }));
+    await T.articleTool({ settings: { apifyKey: "k" } }, "https://example.com/coffee");
+    ok(!sent.some((o) => o.url.includes("apify")), "обычная статья читается напрямую, Apify не тратится");
+    sent.length = 0;
+    fake((o) => o.url.includes("apify") ? { status: 402, json: null } : { status: 200, text: html });
+    r = await T.articleTool({ settings: { apifyKey: "k" } }, "https://example.com/coffee");
+    ok(r.includes("Кофеин держится"), "Apify отказал — читает страницу сам");
+    ok((await T.articleTool({ settings: {} }, "не ссылка")).includes("web address"), "не ссылка — просит полный адрес");
+    H.OBSIDIAN_STUB.requestUrl.fake = null;
+  }
+
+  describe("5.0: картинки через подписку и чистка настроек");
+  {
+    const ca = T.claudeArgs({ configPath: "c", systemPath: "s", model: "", native: false, jsonInput: true });
+    ok(ca.join(" ").includes("--input-format stream-json"), "Claude: с картинкой — ввод в stream-json");
+    ok(!T.claudeArgs({ configPath: "c", systemPath: "s" }).includes("--input-format"), "без картинки — как раньше");
+    const xa = T.codexArgs({ url: "u", dir: "d", images: ["d/picture-1.png"] });
+    ok(xa.indexOf("-i") >= 0 && xa[xa.indexOf("-i") + 1] === "d/picture-1.png" && xa[xa.length - 1] === "-", "Codex: картинка через -i, вопрос из stdin");
+    const pb = T.picturesDirectBrief(1, ["Files/shot.png"], "что тут?");
+    ok(pb.includes("![[Files/shot.png]]") && pb.endsWith("что тут?"), "программе — только где лежит картинка и вопрос");
+    ok(!("piperUrl" in T.DEFAULT_SETTINGS), "Piper убран из настроек");
+
+    // «Где может работать» переезжает в «Личные папки».
+    const mk = (p, kids = []) => { const f = new H.OBSIDIAN_STUB.TFolder(p); f.children = kids; return f; };
+    const root = mk("", [mk("Projects", [mk("Projects/A"), mk("Projects/B")]), mk("Health"), mk("Journal")]);
+    const run = async (mode, folders, priv = "") => {
+      const settings = Object.assign({}, T.DEFAULT_SETTINGS, { scopeMode: mode, scopeFolders: folders, privateFolders: priv });
+      const p = { settings, app: { vault: { getRoot: () => root } }, saveSettings: async () => {} };
+      p.vault = new T.VaultBridge(p);
+      await T.EltonAI.prototype.migrateScope.call(p);
+      return settings;
+    };
+    let r = await run("exclude", "Health", "Money");
+    eq(r.privateFolders.split("\n").sort(), ["Health", "Money"], "«всё, кроме» → эти папки становятся личными");
+    eq([r.scopeMode, r.scopeFolders], ["all", ""], "старая настройка очищается");
+    r = await run("include", "Projects/A");
+    eq(r.privateFolders.split("\n").sort(), ["Health", "Journal", "Projects/B"], "«только эти» → закрыто всё остальное, вложенное тоже");
+    r = await run("all", "");
+    eq(r.privateFolders, "", "«всё хранилище» — ничего не меняется");
+  }
+
+  describe("5.0: базы и dataview проверяются после записи; свойства видны целиком");
+  {
+    const good = `filters:\n  and:\n    - file.inFolder("Films")\n    - 'статус == false'\nformulas:\n  age: '(today() - file.ctime).days'\nviews:\n  - type: table\n    name: Все\n    order: [file.name, formula.age]\n    sort:\n      - property: file.name\n        direction: ASC\n`;
+    eq(T.checkBase(good), [], "правильная база проходит");
+    const bad = T.checkBase(`filter: x\nviews:\n  - type: grid\n    order: [formula.nope]\n    sort: file.name\n`);
+    ok(bad.some((x) => /filter"/.test(x)), "лишний ключ наверху назван");
+    ok(bad.some((x) => /grid/.test(x)), "неверный тип вида назван");
+    ok(bad.some((x) => /formula\.nope/.test(x)), "формула, которой нет, названа");
+    ok(bad.some((x) => /sort must be a list/.test(x)), "sort строкой — названо");
+    ok(T.checkBase("views: [\n").length === 1, "битый YAML — одна понятная строка");
+    ok(T.checkBase(`formulas:\n  d: '(now() - file.ctime).round(0)'\nviews:\n  - type: table\n`).some((x) => /Duration/.test(x)), "Duration без .days пойман");
+    ok(T.checkBase(`views:\n  - type: kanban\n`).some((x) => /groupBy/.test(x)), "канбан без groupBy пойман");
+
+    const app = H.fakeApp();
+    app.internalPlugins.getPluginById = (id) => (id === "bases" ? { enabled: true } : null);
+    let r = await T.checkWrittenBlocks(app, "текст\n```base\n" + good + "```\n", "a.md");
+    eq(r.map((x) => x.ok), [true], "блок base в заметке проверен");
+    r = await T.checkWrittenBlocks(app, "```dataview\nLIST\n```", "a.md");
+    ok(!r[0].ok && /Dataview is not installed/.test(r[0].line), "dataview без плагина — так и сказано");
+    app.plugins = { plugins: { dataview: { settings: { enableDataviewJs: true }, api: {
+      query: async (src) => (/WHER /.test(src) ? { successful: false, error: "Expected WHERE" } : { successful: true, value: { values: [1, 2, 3] } }),
+    } } } };
+    r = await T.checkWrittenBlocks(app, "```dataview\nLIST WHER x\n```\n```dataview\nLIST\n```\n```dataviewjs\ndv.table([\"a\"], dv.pages().map(p => [p.file.link])\n```", "a.md");
+    eq(r.map((x) => x.ok), [false, true, false], "ошибка запроса, рабочий запрос, синтаксис JS");
+    ok(/3 rows/.test(r[1].line) && /#2/.test(r[1].line), "рабочий запрос: сколько строк и который по счёту");
+    ok(/Fix what does not work/.test(T.checkReport(r)), "ошибки идут модели с просьбой исправить");
+    eq(T.checkReport([]), "", "нечего проверять — ничего не добавляется");
+
+    // Свойства: «какие фильмы не смотрел» — ответ по всем заметкам, а не по первым 60.
+    const files = [];
+    const fm = new Map();
+    for (let i = 0; i < 105; i++) {
+      const f = new H.TFile(`Films/Фильм ${i}.md`); files.push(f);
+      fm.set(f.path, { "статус": i % 50 === 7 ? false : true, tags: ["film"] });
+    }
+    app.vault.getMarkdownFiles = () => files;
+    app.metadataCache.getFileCache = (f) => ({ frontmatter: fm.get(f.path) });
+    const p = H.fakePlugin(app, {});
+    p.vault.folder = () => "Films";
+    const agent = new T.Agent(p);
+    const run = (args) => agent.runTool("list_notes", args, { onEvent: () => {}, confirm: async () => true });
+    r = await run({ folder: "фильмы", where: { "статус": false } });
+    ok(/^2 of 105/.test(r) && r.includes("Фильм 7 ·") && r.includes("Фильм 57 ·"), "where проходит все 105 заметок");
+    ok(r.includes("статус: false"), "значение свойства показано");
+    r = await run({ folder: "фильмы", where: { tags: "#film" }, fields: ["статус"] });
+    ok(/^105 of 105/.test(r), "список-свойство совпадает по элементу, # не мешает");
+    r = await run({ folder: "фильмы", where: { "статус": "maybe" } });
+    ok(/No note .*\(105 notes checked\)/.test(r), "ничего не нашлось — сказано, сколько проверено");
+
+    // После проверки обещания: человек не видел первого ответа.
+    const first = "Не смотрел: «Клаус», «Реальная любовь», «Эта замечательная жизнь». Начни с последнего — классика. Я открою заметку, если хочешь.";
+    const second = "Я открыл заметку «Эта замечательная жизнь». В моём прошлом ответе я написал, что открою её, но не открыл. Теперь открыто.";
+    const m = T.mergeAfterCheck(first, second);
+    ok(m.includes("Клаус") && m.includes("Я открыл заметку"), "список не потерян, действие названо");
+    ok(!/прошлом ответе/.test(m) && !/Я открою/.test(m), "ни обещания, ни разговора о прошлом ответе");
+    eq(T.mergeAfterCheck("Коротко. Открою.", "Открыл заметку «Клаус», вот что в ней: фильм 2019 года про почтальона."), "Открыл заметку «Клаус», вот что в ней: фильм 2019 года про почтальона.", "полный второй ответ остаётся как есть");
   }
 
   /* ── report ────────────────────────────────────────────── */

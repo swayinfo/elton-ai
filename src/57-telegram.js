@@ -393,7 +393,7 @@ class TelegramBridge {
     const history = await this.plugin.memory.messages("telegram", key);
     const show = (indicator && indicator.step) || (() => {});
 
-    const agent = new Agent(this.plugin);
+    const agent = makeAgent(this.plugin);
     let reply = "";
     // A scenario phrase works here exactly as it does when spoken.
     const hit = matchScenario(text, this.plugin.settings.scenarios);
@@ -719,7 +719,7 @@ class TelegramSetupModal extends Modal {
     new Setting(c).setName(t("Bot token")).addText((tx) => {
       field = tx;
       tx.inputEl.type = "password";
-      tx.setPlaceholder("8123456789:AAH…").setValue(cfg.token || "")
+      tx.setPlaceholder(t("Paste the token from BotFather")).setValue(cfg.token || "")
         .onChange(async (v) => { cfg.token = v.trim(); await this.plugin.saveSettings(); });
     });
 

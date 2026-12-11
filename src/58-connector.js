@@ -124,6 +124,7 @@ class ConnectorBridge {
     if (e === "no-key") return t("There is no Elton AI key in the plugin. The phone app works through it: get a key in the bot and paste it into the Elton AI settings.");
     if (e === "bad-key") return t("The server does not know this Elton AI key. Check the key in the settings or get one in the bot.");
     if (e === "check-failed") return t("The server could not check the key just now. Trying again by itself.");
+    if (e === "403") return ConnectorBridge.errorText("bad-key");
     if (e === "429") return t("Too many attempts. Trying again in a minute.");
     return t("No connection to the server: {0}", e);
   }
@@ -826,9 +827,21 @@ class ConnectorBridge {
         if (d && d.name === QUICK_NAME && d.id) await this.dropDevice(d.id).catch(() => {});
       }
     } catch { /* до списка не достучались — заводим как есть */ }
-    const r = await this.req("/api/pair", {
-      code: this.cfg.code, name: QUICK_NAME, pub: "",
-    });
+    /* 403 здесь — не страна и не блокировка (так решил человек во Вьетнаме,
+       увидев голое «403»): сервер не узнал ключ Elton AI, за которым закреплено
+       хранилище, или закрепление истекло. Закрепляем заново и пробуем ещё раз;
+       не вышло — говорим словами, что не так с ключом. */
+    const pair = () => this.req("/api/pair", { code: this.cfg.code, name: QUICK_NAME, pub: "" });
+    let r;
+    try { r = await pair(); }
+    catch (e) {
+      if (String((e && e.message) || e) !== "403") throw e;
+      if (!(await this.claimCode())) throw new Error(ConnectorBridge.errorText(this.lastError));
+      try { r = await pair(); }
+      catch (e2) {
+        throw String((e2 && e2.message) || e2) === "403" ? new Error(ConnectorBridge.errorText("bad-key")) : e2;
+      }
+    }
     if (!r || !r.token) throw new Error("no token");
     /* Сервер отдаёт только токен, а нам нужен ещё и номер устройства:
        по нему плагин узнаёт, что сообщение пришло от кнопки, а не от
@@ -906,33 +919,27 @@ class ConnectorBridge {
   async doBalance(m, from, sealedIn) {
     let balance = null;
     try { balance = await this.plugin.spend.readBalance(); } catch { /* нет связи */ }
+    const acct = this.plugin.spend.account;
     await this.reply(m.id, JSON.stringify({
       balance,
       provider: this.plugin.settings.provider,
+      // { until, fastUsedPct } while Unlimited is on, else null — for the app.
+      unlim: (acct && acct.unlim) || null,
     }), from, sealedIn).catch(() => {});
   }
 
-  /** Ссылка на оплату. Ключ остаётся здесь — наружу уходит только адрес. */
+  /**
+   * Ссылка на оплату. Ключ остаётся здесь — наружу уходит только адрес.
+   * "topup:500" — пополнить на 500 ₽, "topup:unlim" — Безлимит на 30 дней.
+   * Безлимит идёт под тем же видом, что пополнение: старый плагин ответит
+   * на него bad_amount, и приложение попросит обновиться, а не замолчит.
+   */
   async doTopup(m, kind, from, sealedIn) {
-    const amount = Math.round(Number(kind.split(":")[1]));
-    const key = (this.plugin.settings.keys && this.plugin.settings.keys.obsimind) || "";
-    if (!key) {
-      await this.reply(m.id, JSON.stringify({ error: "no_key" }), from, sealedIn).catch(() => {});
-      return;
-    }
-    try {
-      const res = await requestUrl({
-        url: "https://base.eltonlabs.org/api/key/topup-direct",
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: key, amount }),
-        throw: false,
-      });
-      await this.reply(m.id, JSON.stringify(res.json || { error: "bad_reply" }), from, sealedIn);
-    } catch (e) {
-      await this.reply(m.id, JSON.stringify({ error: String((e && e.message) || e) }), from, sealedIn)
-        .catch(() => {});
-    }
+    const what = String(kind.split(":")[1] || "");
+    const j = what === "unlim"
+      ? await this.plugin.billing.link("unlim")
+      : await this.plugin.billing.link("topup", { amount: what });
+    await this.reply(m.id, JSON.stringify(j), from, sealedIn).catch(() => {});
   }
 
   /**
@@ -1152,7 +1159,7 @@ class ConnectorBridge {
     }
 
     const mem = this.plugin.memory;
-    const agent = new Agent(this.plugin);
+    const agent = makeAgent(this.plugin);
     try {
       // Фраза-сценарий работает здесь ровно так же, как сказанная вслух.
       const hit = matchScenario(text, this.plugin.settings.scenarios);

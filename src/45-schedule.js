@@ -371,7 +371,7 @@ class AutomationScheduler {
     const notice = a.notify === false ? null : new Notice("⏳ " + t("{0} — running…", name), 0);
 
     try {
-      const agent = new Agent(plugin);
+      const agent = makeAgent(plugin);
       const reply = await agent.run([], a.prompt || "", {
         onEvent: (ev) => {
           if (notice && ev && ev.kind === "action") notice.setMessage(`⏳ ${name}\n${ev.text}`);

@@ -116,7 +116,7 @@ the right ## heading and leave the frontmatter and the settings block alone.`,
   {
     name: "dataview-queries",
     plugin: "dataview",
-    description: "Live lists and tables built from the vault. Read before writing any dataview block.",
+    description: "Live lists and tables built from the vault, dataview and dataviewjs. Read before writing either.",
     text: `Dataview turns the vault into something you can query. A query is a
 fenced block with the language "dataview":
 
@@ -142,8 +142,31 @@ file.tags always exist.
 WHERE takes ordinary expressions: contains(file.name, "MOC"), date(today) - file.mtime < dur(7 days),
 status = "active", !completed.
 
-INLINE. \`= this.file.name\` prints one value in running text; \`$= dv.pages(...)\`
-runs javascript, but only if the user has that switched on — prefer the plain form.
+INLINE. \`= this.file.name\` prints one value in running text.
+
+DATAVIEWJS — only when a plain query cannot do it (sums across notes, custom
+grouping, a number computed from several fields). It runs only if «Enable
+JavaScript queries» is on in Dataview's settings; you are told if it is off.
+The block language is "dataviewjs" and the body is javascript with \`dv\` in scope:
+
+\`\`\`dataviewjs
+const pages = dv.pages('"1. Projects"').where(p => p.status && p.status !== "done");
+dv.header(3, "Open: " + pages.length);
+dv.table(["Project", "Due", "Days left"],
+  pages.sort(p => p.due, "asc").map(p => [p.file.link, p.due,
+    p.due ? Math.round(p.due.diff(dv.date("today"), "days").days) : "—"]));
+\`\`\`
+
+What exists: dv.pages(source) with the same source strings as FROM (a folder
+in double quotes INSIDE single quotes); dv.current() is this note;
+.where .filter .sort(fn, "asc"|"desc") .groupBy(fn) .map .limit(n) .length;
+p.file.link / name / path / mtime / ctime / tags / tasks; dates are Luxon
+(.toFormat("dd.MM.yyyy"), .diff(other, "days").days), dv.date("today").
+Output: dv.table(headers, rows), dv.list(items), dv.taskList(tasks, groupByFile),
+dv.paragraph(text), dv.header(level, text), dv.span(text).
+Mistakes that show as an error box: dv.pages("1. Projects") without the inner
+quotes; reading p.due when some notes have none (guard it); await missing on
+dv.io.load. No DOM, no network, no writing to files from here.
 
 Two rules that save a lot of grief: the block renders only in reading view, and
 a query with a typo shows an error box rather than nothing — so if the user
@@ -153,14 +176,23 @@ what is wrong.`,
 
   {
     name: "bases",
-    description: "Obsidian's own database view (.base files). Read before making one.",
-    text: `A .base file is Obsidian's built-in database over notes — the core
-answer to what Dataview does, and it is a YAML file, not markdown.
+    description: "Obsidian's own database view (Bases: tables, cards, kanban over notes). Read before writing any base block.",
+    text: `A base is Obsidian's own database over notes (core plugin «Bases»). It is
+YAML. Write it INSIDE a note as a fenced block with the language "base" — it
+renders exactly like a .base file, and inside it \`this\` is the note:
 
+\`\`\`base
 filters:
   and:
     - file.inFolder("1. Projects")
-    - status != "done"
+    - 'status != "done"'
+formulas:
+  days_left: 'if(due, (date(due) - today()).days, "")'
+properties:
+  note.status:
+    displayName: Status
+  formula.days_left:
+    displayName: Days left
 views:
   - type: table
     name: Active
@@ -168,21 +200,41 @@ views:
       - file.name
       - status
       - due
+      - formula.days_left
     sort:
       - property: due
         direction: ASC
+  - type: cards
+    name: Gallery
+    order:
+      - cover
+      - file.name
+\`\`\`
 
-Views are table or cards. Properties come from the notes' frontmatter, and
-file.name, file.folder, file.mtime, file.tags are always available.
-Functions used in filters: file.inFolder(), file.hasTag(), contains(),
-date comparisons with today and duration literals.
+RULES THAT BREAK IT when ignored:
+- Top keys only: filters, formulas, properties, summaries, views.
+- A filter is one quoted expression, or a group with exactly ONE key and / or /
+  not holding a list. Quote every expression with single quotes, double quotes
+  inside: 'status == "done"'. Equality is ==, not =.
+- views is a list; type is table, cards, list, map or kanban. kanban needs
+  groupBy: { property: status } (optional groupOrder: [Idea, Doing, Done]).
+- sort is a list of { property, direction }, direction ASC or DESC in capitals.
+- In properties: write note.status, formula.x, file.name — a bare name is ignored.
+- Every formula.X used in order / sort / groupBy must exist under formulas.
+- Date minus date is a Duration: (date(due) - today()).days, then .round().
+  Guard optional fields with if(field, ..., "").
 
-A base can also be embedded in a note: ![[Projects.base]].
+Useful: file.name, file.basename, file.folder, file.ctime, file.mtime,
+file.tags, file.links; file.inFolder("X"), file.hasTag("t"), file.hasLink("Note"),
+contains(list, x); today(), now(), date("2026-01-01"), today() + "7d";
+.format("DD.MM.YYYY"), .toFixed(2), if(c, a, b). groupBy: { property, direction }
+on a view groups rows; summaries: { price: Sum } adds a total row (Sum, Average,
+Min, Max, Median, Earliest, Latest, Checked, Filled, Unique).
 
-Prefer a base when the user wants something they will sort and filter
-themselves; prefer dataview when they want a fixed list inside a note. If both
-plugins are absent, write an ordinary list — never leave a code block that
-renders as grey text.`,
+After you write it you are told whether it parses; fix what is reported.
+Prefer a base when the user wants to sort and filter themselves or edit values
+in place; prefer dataview for a fixed computed list. If Bases is switched off,
+say where to turn it on (Settings → Core plugins) rather than leave grey text.`,
   },
 
   {
