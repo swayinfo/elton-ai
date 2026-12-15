@@ -592,6 +592,14 @@
   font-size: var(--font-ui-smaller);
   line-height: 1.55;
 }
+.oa-note-limits-warning {
+  margin: 16px 0;
+  padding: 12px 16px;
+  border: 1px solid rgba(var(--color-yellow-rgb), 0.35);
+  border-left: 3px solid var(--text-warning);
+}
+.oa-note-limits-warning > p { margin: 0; }
+.oa-note-limits-warning > p + p { margin-top: 8px; }
 
 .oa-note {
   padding: 11px 13px;
@@ -884,6 +892,16 @@ button.mod-warning.oa-danger:hover { background-color: var(--text-error); filter
 /* No note on screen, or the open one is out of scope — the chip says nothing
    then, and an empty chip still costs a line of padding. */
 .oa-chat-note.is-hidden { display: none; }
+.oa-chat-note-warning {
+  flex: 0 0 auto;
+  max-height: 6em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 0 18px 4px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+.oa-chat-note-warning:empty { display: none; }
 .oa-chat-bar {
   flex: 0 0 auto;
   display: flex;

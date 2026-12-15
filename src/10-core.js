@@ -379,6 +379,18 @@ const RU = {
 
   // ── persona ──
   "What should it be called?": "Как его будут звать?",
+  "What will I call it?": "Как его буду звать",
+  "Limits": "Лимиты",
+  "Open note limit": "Лимит открытой заметки",
+  "Read-on-request limit": "Лимит чтения по запросу",
+  "Permanent context limit": "Лимит постоянного контекста",
+  "The maximum number of characters the AI receives from the open note with each message.": "Сколько символов максимум ИИ получает из открытой заметки с каждым сообщением.",
+  "The maximum number of characters the AI receives when you ask it to read a note.": "Сколько символов максимум ИИ получает, когда вы просите его прочитать заметку.",
+  "The maximum number of characters the AI receives with each message from a note with instructions or project details. You can choose the note in the “Context note” section.": "Сколько символов максимум ИИ получает с каждым сообщением из заметки с инструкциями или сведениями о проекте. Выбрать заметку можно в разделе «Заметка с контекстом».",
+  "⚠️ Text beyond the limit will be cut off.": "⚠️ Текст сверх лимита будет обрезан.",
+  "The note itself will remain unchanged.": "Сама заметка останется без изменений.",
+  "For example, if a note contains 32,000 characters and you set the limit to 30000, the AI will receive only the first 30,000 characters. The remaining 2,000 characters will be cut off when sent.": "Например, если в заметке 32 000 символов, а вы установили лимит 30000, ИИ получит только первые 30 000 символов. Оставшиеся 2 000 символов будут обрезаны при отправке.",
+  "Allowed values range from 1 to 1,000,000 characters. The model has a shared limit for notes, chat history and instructions.": "Допустимые значения — от 1 до 1 000 000 символов. У модели есть общий лимит на заметки, историю чата и инструкции.",
   "Answer length": "Длина ответа",
   "How much the assistant may write in one go. If an answer still runs past it, the rest is fetched and joined on — you never get a sentence that stops mid-word. Longer answers cost more tokens.":
     "Сколько ассистент может написать за один раз. Если ответ всё равно не уместится, остаток подтянется и приклеится — фраза никогда не оборвётся на полуслове. Длинные ответы тратят больше токенов.",
@@ -1335,6 +1347,9 @@ const DEFAULT_SETTINGS = {
   // "auto" picks the quick model for the provider; "" runs everything on one.
   fastModel: "auto",
   contextNote: "",
+  openNoteLimit: 6000,
+  readNoteLimit: 8000,
+  contextNoteLimit: 4000,
   // Fold the shape of the vault into every prompt: top-level folders, what is
   // inside them, which templates exist, where the daily notes are. Costs a few
   // hundred tokens and is the difference between a note filed where it belongs
@@ -1616,6 +1631,15 @@ function safeTitle(s) {
 }
 
 /** Markdown/frontmatter noise removed, so search and prompts see prose. */
+function validNoteLimit(value) {
+  return Number.isInteger(value) && value >= 1 && value <= 1000000;
+}
+
+function limitNoteText(text, limit) {
+  const chars = Array.from(text);
+  return { body: chars.slice(0, limit).join(""), clipped: chars.length > limit };
+}
+
 function stripMarkdown(text) {
   return String(text || "")
     .replace(/^---\n[\s\S]*?\n---\n/, "")

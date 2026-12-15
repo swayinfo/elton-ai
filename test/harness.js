@@ -45,9 +45,15 @@ class TFile { constructor(p) { this.path = p; this.extension = p.split(".").pop(
 class TFolder { constructor(p) { this.path = p; this.children = []; } }
 
 class Setting {
-  constructor(el) { this.settingEl = el; this.controlEl = el; }
-  setName() { return this; } setDesc() { return this; } setHeading() { return this; }
-  addText() { return this; } addTextArea() { return this; } addToggle() { return this; }
+  constructor(el) { this.settingEl = el; this.controlEl = el; this.el = el; }
+  setName(name) { this.name = name; return this; } setDesc(desc) { this.desc = desc; return this; } setHeading() { return this; }
+  addText(cb) {
+    if (this.el && this.el.fields) {
+      const field = { inputEl: { value: "", addEventListener(event, fn) { this[event] = fn; } }, setValue(v) { this.inputEl.value = v; return this; }, onChange(fn) { this.change = fn; return this; } };
+      field.desc = this.desc; cb(field); this.el.fields[this.name] = field;
+    }
+    return this;
+  } addTextArea() { return this; } addToggle() { return this; }
   addDropdown() { return this; } addButton() { return this; } addExtraButton() { return this; }
   addSlider() { return this; }
 }
@@ -110,7 +116,7 @@ function installGlobals() {
 const EXPOSED = [
   "matchScenario", "scenarioPrompt", "normalizePhrase", "scenarioPresets", "newScenario",
   "defaultScenarios", "pinnedScenarios", "scenarioLabel",
-  "buildTools", "Agent", "VaultBridge", "AIClient", "Billing", "billingErrorText",
+  "buildSystemPrompt", "AssistantSettingTab", "buildTools", "Agent", "VaultBridge", "AIClient", "Billing", "billingErrorText",
   "MODEL_CATALOG", "modelChoices", "canListModels",
   "DEFAULT_SETTINGS", "PROVIDERS", "stripMarkdown", "safeTitle", "todayKey",
   "t", "setLang", "VIEW_TYPE", "base64ToBytes", "WAITING_WAV_B64",

@@ -348,6 +348,10 @@ class EltonAI extends ObsidianPlugin {
       mcp: Object.assign({}, DEFAULT_SETTINGS.mcp, raw.mcp),
     });
 
+    for (const key of ["openNoteLimit", "readNoteLimit", "contextNoteLimit"]) {
+      if (!validNoteLimit(this.settings[key])) this.settings[key] = DEFAULT_SETTINGS[key];
+    }
+
     /* The old default was the English word "Assistant", saved into every
        data.json on first save — so a Russian vault greeted its owner with
        "Меня зовут Assistant" and headed the panel in English. Nobody chose

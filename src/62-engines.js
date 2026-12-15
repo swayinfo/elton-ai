@@ -260,7 +260,7 @@ class VaultMcpServer {
       });
       if (ACTION_TOOLS.has(name) || (name === "daily_note" && args && args.open)) agent.acted = true;
       const cap = LONG_RESULT_TOOLS.has(name) ? 64000 : 8000;
-      return text(String(out == null ? "" : out).slice(0, cap));
+      return text(name === "read_note" ? String(out == null ? "" : out) : String(out == null ? "" : out).slice(0, cap));
     } catch (e) {
       return text("That failed: " + ((e && e.message) || e), true);
     } finally {
