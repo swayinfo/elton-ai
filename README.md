@@ -112,6 +112,13 @@ the plugin and your own Telegram bot work with any of the above.
 
 ---
 
+## What's new in 5.0.2
+
+- **Share a screenshot from Android.** In any app tap Share → Elton AI: the picture opens in a new chat of the phone app. (iPhone can't do this for web apps; use the camera button in the chat.)
+- **A feed of only what you want.** Pick folders or tags under Settings → Connections → Phone, and the phone's feed shows only them.
+- **Ask in any language.** Ask in English about notes written in Russian: the assistant searches in the language of your notes and answers in yours.
+- The payment window links to the offer; small style fixes.
+
 ## What's new in 5.0.1
 
 - **Choose what the phone's feed shows** — hide folders, tags, daily notes or kanban
@@ -422,6 +429,13 @@ MIT — see [LICENSE](LICENSE).
 плагин и ваш собственный Телеграм-бот работают с любым вариантом выше.
 
 ---
+
+## Что нового в 5.0.2
+
+- **Скрин с Андроида через «Поделиться».** В любом приложении «Поделиться» → Elton AI: картинка откроется в новом чате приложения на телефоне. (На айфоне веб-приложения так не умеют — там кнопка камеры в чате.)
+- **Лента только из нужного.** Настройки → Подключения → Телефон: выберите папки или теги — лента покажет только их.
+- **Спрашивайте на любом языке.** Спросите по-английски про заметки на русском: ассистент ищет на языке заметок, а отвечает на вашем.
+- В окне оплаты — ссылка на оферту; мелкие правки стилей.
 
 ## Что нового в 5.0.1
 

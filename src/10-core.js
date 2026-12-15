@@ -1406,6 +1406,9 @@ const DEFAULT_SETTINGS = {
   feedHideTags: "",
   feedHideDaily: false,
   feedHideBoards: true,
+  // «Show only»: empty means the whole vault.
+  feedOnlyFolders: "",
+  feedOnlyTags: "",
 
   // The bot that puts the vault on a phone. Off, and with no token, until
   // someone deliberately connects one.

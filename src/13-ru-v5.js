@@ -724,4 +724,17 @@ Object.assign(RU, {
   "Templates no longer show in the circles above the feed, and a changed setting reaches the feed at once.":
     "Шаблоны больше не попадают в кружки над лентой, а изменённая настройка доходит до ленты сразу.",
   "Also in 5.0": "Ещё в 5.0",
+  // 5.0.2
+  "By paying you accept the": "Оплачивая, вы принимаете",
+  "offer": "оферту",
+  "Show only": "Показывать только",
+  "Share a screenshot from Android": "Скрин с Андроида — через «Поделиться»",
+  "In any app tap Share → Elton AI: the picture opens in a new chat, ready to ask about or save.": "В любом приложении нажмите «Поделиться» → Elton AI: картинка откроется в новом чате — спросите про неё или сохраните.",
+  "A feed of only what you want": "Лента только из нужного",
+  "Pick folders or tags, and the phone's feed shows only them. Settings → Connections → Phone.": "Выберите папки или теги — и лента в телефоне покажет только их. Настройки → Подключения → Телефон.",
+  "Ask in any language": "Спрашивайте на любом языке",
+  "Ask in English about notes written in Russian: it searches in the language of your notes and answers in yours.": "Спросите по-английски про заметки на русском: ассистент ищет на языке заметок, а отвечает на вашем.",
+  "Also in 5.0.1": "Ещё в 5.0.1",
+  "Empty means the whole vault. Add folders or tags here and the feed shows only notes from them; what is hidden above stays hidden.":
+    "Пусто — всё хранилище. Добавьте папки или теги, и в ленте будут только заметки из них; скрытое выше остаётся скрытым.",
 });

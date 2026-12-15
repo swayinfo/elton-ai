@@ -1622,9 +1622,9 @@ body.is-mobile .oa-scen-row { gap: 8px; }
 .oa-onb-anim { animation: oa-onb-in 220ms cubic-bezier(0.23, 1, 0.32, 1) both; }
 @keyframes oa-onb-in { from { opacity: 0; transform: translateY(6px) scale(0.992); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .oa-onb-anim { animation: none; } }
-.oa-ok { color: var(--text-success) !important; }
+.oa-ok, .setting-item .setting-item-description.oa-ok { color: var(--text-success); }
 .oa-ok::before { content: "\2713\00a0"; }
-.oa-bad { color: var(--text-error) !important; }
+.oa-bad, .setting-item .setting-item-description.oa-bad { color: var(--text-error); }
 
 /* What it does, in five lines with an icon each. */
 .oa-uses { display: flex; flex-direction: column; gap: 9px; max-width: 400px; margin: 4px auto 0; }
@@ -1847,11 +1847,13 @@ body.is-mobile .oa-gallery { grid-template-columns: 1fr 1fr; }
 .oa-ix-try { display: flex; gap: 8px; margin: 6px 0; }
 .oa-ix-try input { flex: 1; min-width: 0; }
 .oa-ix-results { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
-.oa-ix-res { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+.oa-ix-res { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
 .oa-ix-res:hover { background: var(--background-modifier-hover); }
 .oa-ix-res-name { font-size: 13.5px; color: var(--text-normal); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oa-ix-res-path { grid-column: 1; font-size: 11.5px; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oa-ix-res-score { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.oa-acct-legal { margin-top: 8px; font-size: 11.5px; color: var(--text-faint); }
+.oa-acct-legal a { color: var(--text-muted); }
 .oa-ix-fold { margin: 14px 0 4px; border-top: 1px solid var(--background-modifier-border); padding-top: 10px; }
 .oa-ix-fold > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-muted); list-style: none; }
 .oa-ix-fold > summary::before { content: "›"; display: inline-block; width: 1em; transition: transform 150ms ease; }

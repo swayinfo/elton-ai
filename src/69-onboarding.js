@@ -14,7 +14,7 @@
 
 /* The release whose news the What's new window tells. Fixes on top of it
    (4.1.1 and the like) bring the same story to whoever has not seen it yet. */
-const WHATS_NEW = "5.0.1";
+const WHATS_NEW = "5.0.2";
 
 /* Complaints, ideas and "it does not work" — one Telegram bot, the same
    way Book Reader does it. No GitHub account, no form. */
@@ -567,12 +567,18 @@ class WhatsNewModal extends Modal {
       b.createDiv({ cls: "oa-wn-title", text: title });
       b.createDiv({ cls: "oa-wn-text", text });
     };
-    // 5.0.1 first. Someone already on 5.0 has read the rest; someone coming
-    // from 4.x, or opening this by hand, gets the whole of 5.0 below it.
+    // The newest first. Each step back shows only what that person has not
+    // seen yet; opened by hand (no `prev`), it shows the whole of 5.0.
+    item("share-2", t("Share a screenshot from Android"),
+      t("In any app tap Share → Elton AI: the picture opens in a new chat, ready to ask about or save."));
+    item("filter", t("A feed of only what you want"),
+      t("Pick folders or tags, and the phone's feed shows only them. Settings → Connections → Phone."));
+    item("languages", t("Ask in any language"),
+      t("Ask in English about notes written in Russian: it searches in the language of your notes and answers in yours."));
+    if (this.prev === "5.0.1") return this.buttons(c);
+    list.createDiv({ cls: "oa-wn-sub", text: t("Also in 5.0.1") });
     item("eye-off", t("Choose what the phone's feed shows"),
       t("Hide folders, tags, daily notes or kanban boards from the feed. The assistant still sees them. Settings → Connections → Phone."));
-    item("wrench", t("Fixes"),
-      t("Templates no longer show in the circles above the feed, and a changed setting reaches the feed at once."));
     if (/^5\.0\./.test(this.prev)) return this.buttons(c);
     list.createDiv({ cls: "oa-wn-sub", text: t("Also in 5.0") });
     item("plug-zap", t("Your Claude or ChatGPT subscription"),

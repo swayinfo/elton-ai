@@ -161,32 +161,46 @@ class VaultBrowser {
   feedFilter() {
     const s = this.s;
     const words = (v) => String(v || "").split(/[\n,]/).map((x) => x.trim()).filter(Boolean);
-    const folders = words(s.feedHideFolders).map((x) => x.replace(/^\/+|\/+$/g, "")).filter(Boolean);
+    const dirs = (v) => words(v).map((x) => x.replace(/^\/+|\/+$/g, "")).filter(Boolean);
+    const tagList = (v) => words(v).map((x) => x.replace(/^#/, "").toLowerCase()).filter(Boolean);
+    const folders = dirs(s.feedHideFolders);
     const tpl = (this.V.templateFolder && this.V.templateFolder()) || "";
     if (tpl) folders.push(tpl);
-    const tags = words(s.feedHideTags).map((x) => x.replace(/^#/, "").toLowerCase()).filter(Boolean);
+    const tags = tagList(s.feedHideTags);
+    // «Show only»: when either list has something, a note must be in one of
+    // these folders or carry one of these tags. The hide rules still apply.
+    const onlyDirs = dirs(s.feedOnlyFolders);
+    const onlyTags = tagList(s.feedOnlyTags);
+    const only = onlyDirs.length + onlyTags.length > 0;
     const daily = !!s.feedHideDaily;
     const dir = daily ? ((this.V.dailyFolder && this.V.dailyFolder()) || "") : "";
     const boards = s.feedHideBoards !== false;
     const inside = (p, d) => p === d || p.startsWith(d + "/");
     const DATE = /^(\d{4}[-._]\d{1,2}[-._]\d{1,2}|\d{1,2}[-._]\d{1,2}[-._]\d{4}|\d{8})$/;
-    const hide = (f) => {
-      if (folders.some((d) => inside(f.path, d))) return true;
-      if (daily && ((dir && inside(f.path, dir)) || DATE.test(f.basename))) return true;
-      if (!tags.length && !boards) return false;
+    const tagsOf = (f) => {
       const cache = this.app.metadataCache.getFileCache(f) || {};
       const fm = cache.frontmatter || {};
-      if (boards && fm["kanban-plugin"]) return true;
-      if (!tags.length) return false;
       const have = [];
       const fmTags = fm.tags != null ? fm.tags : fm.tag;
       (Array.isArray(fmTags) ? fmTags : fmTags != null ? String(fmTags).split(/[\s,]+/) : [])
         .forEach((x) => have.push(String(x).replace(/^#/, "").toLowerCase()));
       (cache.tags || []).forEach((x) => have.push(String(x.tag).replace(/^#/, "").toLowerCase()));
-      // A hidden #work hides #work/meetings too, the way Obsidian's search does.
-      return have.some((h) => tags.some((x) => h === x || h.startsWith(x + "/")));
+      return { fm, have };
     };
-    const key = [folders.join("\n"), tags.join(","), daily ? "d:" + dir : "", boards ? "b" : ""].join("|");
+    // A hidden #work hides #work/meetings too, the way Obsidian's search does.
+    const hits = (have, list) => have.some((h) => list.some((x) => h === x || h.startsWith(x + "/")));
+    const hide = (f) => {
+      if (folders.some((d) => inside(f.path, d))) return true;
+      if (daily && ((dir && inside(f.path, dir)) || DATE.test(f.basename))) return true;
+      if (!tags.length && !boards && !only) return false;
+      const { fm, have } = tagsOf(f);
+      if (boards && fm["kanban-plugin"]) return true;
+      if (tags.length && hits(have, tags)) return true;
+      if (only && !onlyDirs.some((d) => inside(f.path, d)) && !(onlyTags.length && hits(have, onlyTags))) return true;
+      return false;
+    };
+    const key = [folders.join("\n"), tags.join(","), daily ? "d:" + dir : "", boards ? "b" : "",
+      only ? "o:" + onlyDirs.join("\n") + "#" + onlyTags.join(",") : ""].join("|");
     return { hide, key };
   }
 

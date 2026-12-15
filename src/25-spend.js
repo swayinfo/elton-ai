@@ -315,6 +315,12 @@ function accountCard(parent, plugin, onPaid) {
   const sub = ht.createDiv({ cls: "oa-ix-sub", text: t("Checking…") });
   const acts = root.createDiv({ cls: "oa-acct-acts" });
   const extra = root.createDiv({ cls: "oa-acct-extra" });
+  // The bot says this at the payment step; the plugin said nothing. One
+  // quiet line with the offer, under the buttons, for both kinds of payment.
+  const legal = root.createDiv({ cls: "oa-acct-legal" });
+  legal.appendText(t("By paying you accept the") + " ");
+  legal.createEl("a", { text: t("offer"), href: "https://eltonlabs.org/legal/#unlim" });
+  legal.appendText(".");
   setIcon(mark, "wallet");
   let st = null;
   let stopWatch = null;

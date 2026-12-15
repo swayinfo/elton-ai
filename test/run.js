@@ -3046,6 +3046,24 @@ function eq(actual, expected, name) {
     ok(names().includes("Доска"), "доски можно вернуть");
     const r = B.recent(20).items.map((x) => x.title);
     ok(!r.includes("Шаблон") && !r.includes("Старое") && r.includes("Сон"), "кружки отсеивают то же, что лента");
+    Object.assign(plugin.settings, { feedHideTags: "", feedHideFolders: "", feedHideDaily: false, feedHideBoards: true });
+    plugin.settings.feedOnlyFolders = "Конспекты";
+    eq(names().join(","), "Деньги,Сон", "только папка");
+    plugin.settings.feedOnlyTags = "задача";
+    eq(names().join(","), "Деньги,Сон,Задача", "папка или тег");
+    plugin.settings.feedHideTags = "work";
+    eq(names().join(","), "Сон,Задача", "скрытое остаётся скрытым и в режиме «только»");
+  }
+
+  describe("5.0.2: язык заметок для поиска");
+  {
+    const F = (names) => names.map((b) => ({ basename: b }));
+    const ru = Array.from({ length: 40 }, (_, i) => "Встреча с командой " + i);
+    eq(T.notesLanguage(F(ru)), "Russian", "русские названия");
+    eq(T.notesLanguage(F(ru.map((x) => x.replace("Встреча с командой", "Team meeting notes")))), "English", "английские");
+    eq(T.notesLanguage(F(ru.slice(0, 20).concat(ru.slice(0, 20).map((x) => x.replace("Встреча с командой", "Team meeting notes"))))), "", "поровну — не угадываем");
+    eq(T.notesLanguage(F(["Сон"])), "", "мало заметок — молчим");
+    eq(T.notesLanguage(F(Array.from({ length: 40 }, (_, i) => "会议记录 " + i))), "Chinese, Japanese or Korean", "иероглифы");
   }
 
   /* ── report ────────────────────────────────────────────── */

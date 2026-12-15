@@ -427,6 +427,32 @@ function buildTools(s, plugin) {
   return tools;
 }
 
+/**
+ * The language most of the vault is written in, judged by the note titles:
+ * the script of their letters. "" when it is mixed or too small to tell.
+ */
+function notesLanguage(files) {
+  const n = { cyr: 0, lat: 0, cjk: 0 };
+  for (const f of (files || []).slice(0, 600)) {
+    const s = String(f.basename || "");
+    n.cyr += (s.match(/[\u0400-\u04FF]/g) || []).length;
+    n.lat += (s.match(/[A-Za-z]/g) || []).length;
+    n.cjk += (s.match(/[\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/g) || []).length * 2;
+  }
+  const all = n.cyr + n.lat + n.cjk;
+  if (all < 200) return "";
+  const [k, v] = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
+  if (v / all < 0.6) return "";
+  return { cyr: "Russian", lat: "English", cjk: "Chinese, Japanese or Korean" }[k];
+}
+
+function notesLanguageLine(plugin) {
+  let lang = "";
+  try { lang = notesLanguage(plugin.app.vault.getMarkdownFiles()); } catch { lang = ""; }
+  if (!lang) return [];
+  return [`• Most of their notes are written in ${lang}. Search in ${lang} — put the key words of the question into it — even when they ask you in another language; then try their own words too. Still answer in the language they wrote to you in.`];
+}
+
 const PERSONAS = {
   calm:  "Calm, precise and unhurried. You state what you know, and say plainly when you do not know.",
   warm:  "Warm and conversational. You are easy to talk to, but you never pad an answer to seem friendly.",
@@ -449,6 +475,11 @@ async function buildSystemPrompt(plugin, { written = false, channel = "", screen
     "How you work:",
     "• Your answers come from the user's own notes. Search before you answer anything about their material — do not answer from memory and do not invent note contents.",
     "• If a search finds nothing, try different words before giving up. Two or three attempts, then say honestly that you found nothing.",
+    /* Живой случай 15.12.2026: «What did we agree at the team meeting?» к
+       заметкам на русском — Haiku искал «meeting», «team» и сдался, хотя
+       «встреча» находила заметку сразу. Язык заметок модель не видит, пока
+       не найдёт хоть что-то, поэтому называем его заранее. */
+    ...notesLanguageLine(plugin),
     /* Разделение, без которого правило выше читается как запрет знать
        хоть что-нибудь вне хранилища. Живой случай: на «что такое
        тонометр» ассистент шёл искать слово по заметкам и честно говорил, что

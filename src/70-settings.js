@@ -1566,6 +1566,17 @@ class AssistantSettingTab extends PluginSettingTab {
       .setDesc(t("The boards themselves. Card notes go by folder or tag."))
       .addToggle((x) => x.setValue(s.feedHideBoards !== false).onChange(async (v) => { s.feedHideBoards = v; await feedChanged(); }));
 
+    /* The other way round, for someone who only wants to reread a few
+       folders: list them here and nothing else reaches the feed. */
+    new Setting(c).setName(t("Show only")).setHeading();
+    c.createDiv({ cls: "oa-hint", text: t("Empty means the whole vault. Add folders or tags here and the feed shows only notes from them; what is hidden above stays hidden.") });
+    folderChips(c, this.app, () => lines(s.feedOnlyFolders),
+      async (list) => { s.feedOnlyFolders = list.join("\n"); await feedChanged(); },
+      t("No folders."), "folder-check");
+    folderChips(c, this.app, () => lines(s.feedOnlyTags),
+      async (list) => { s.feedOnlyTags = list.join("\n"); await feedChanged(); },
+      t("No tags."), "tag", true);
+
     /* ── folded: everything else ───────────────────────────── */
     this.advanced(c, "connector", (a) => {
       this.section(a, t("Quick capture"));
