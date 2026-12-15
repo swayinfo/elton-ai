@@ -1646,6 +1646,7 @@ body.is-mobile .oa-onb-modal button { min-height: 44px; }
 .oa-wn-icon { flex: 0 0 auto; color: var(--text-accent); padding-top: 2px; }
 .oa-wn-icon .svg-icon { width: 18px; height: 18px; }
 .oa-wn-title { font-weight: 600; font-size: 14px; margin-bottom: 3px; }
+.oa-wn-sub { margin: 8px 2px 0; font-size: 12px; font-weight: 600; color: var(--text-muted); }
 .oa-wn-text { font-size: 13px; line-height: 1.55; color: var(--text-muted); }
 
 /* ── access levels ─────────────────────────────────────────── */

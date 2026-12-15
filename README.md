@@ -48,6 +48,8 @@ pass picks up where it stopped.
 **Your notes as a feed.** On the phone the first tab is your own vault, one note per
 screen — swipe up for the next, the way you scroll TikTok. Each note comes with its
 picture; from there you can read it whole, ask about it or take it into a chat.
+Daily notes, boards or a folder you'd rather not scroll past can be left out of
+the feed (Settings → Connections → Phone); the assistant still sees them.
 
 **Writing things down, properly.** *"Take down a thought: …"* — and every next
 message, with no instruction, goes into the same note. New notes come out of
@@ -109,6 +111,14 @@ The phone app ([app.eltonlabs.org](https://app.eltonlabs.org)) needs the Elton A
 the plugin and your own Telegram bot work with any of the above.
 
 ---
+
+## What's new in 5.0.1
+
+- **Choose what the phone's feed shows** — hide folders, tags, daily notes or kanban
+  boards from the feed and the circles above it (Settings → Connections → Phone).
+  The assistant still finds and reads them.
+- **Fixes** — templates no longer show in the circles above the feed, and a changed
+  setting reaches the feed at once.
 
 ## What's new in 5.0
 
@@ -351,6 +361,8 @@ MIT — see [LICENSE](LICENSE).
 **Заметки лентой.** На телефоне первая вкладка — ваше собственное хранилище, одна
 заметка на экран: свайп вверх — следующая, как в TikTok. Каждая — со своей картинкой;
 отсюда её можно открыть целиком, спросить о ней или забрать в чат.
+Ежедневные заметки, доски или папку, которую не хочется листать, можно убрать из
+ленты («Настройки → Подключения → Телефон») — ассистент их по-прежнему видит.
 
 **Записать по-настоящему.** «Запиши мысль: …» — и каждое следующее сообщение, без
 всяких команд, ляжет в ту же заметку. Новые заметки — **по вашим шаблонам**, в
@@ -410,6 +422,14 @@ MIT — see [LICENSE](LICENSE).
 плагин и ваш собственный Телеграм-бот работают с любым вариантом выше.
 
 ---
+
+## Что нового в 5.0.1
+
+- **Вы выбираете, что показывать в ленте** — папки, теги, ежедневные заметки и
+  канбан-доски можно убрать из ленты и кружков над ней («Настройки → Подключения →
+  Телефон»). Ассистент их по-прежнему находит и читает.
+- **Исправления** — шаблоны больше не попадают в кружки над лентой, а изменённая
+  настройка доходит до ленты сразу.
 
 ## Что нового в 5.0
 

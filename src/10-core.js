@@ -181,7 +181,7 @@ const RU = {
   "A separate note, or one more line at the end of today's daily note.": "Отдельной заметкой или ещё одной строкой в конце сегодняшней ежедневной заметки.",
   "A line in today's note": "Строкой в сегодняшнюю заметку",
   "Folder for quick notes": "Папка для быстрых заметок",
-  "Start typing and pick from your own folders. Empty means the folder for new notes from the Vault tab.": "Начните печатать и выберите из своих папок. Пусто — папка новых заметок из вкладки «Хранилище».",
+  "Start typing and pick from your own folders. Empty means the folder for new notes from Access → Where things live.": "Начните печатать и выберите из своих папок. Пусто — папка новых заметок из «Доступ → Где что лежит».",
   "Added to {0}": "Дописал в {0}",
   "There is no daily note and Obsidian could not make one.": "Ежедневной заметки нет, и Obsidian не смог её создать.",
   "Editing notes is switched off in settings.": "Правка заметок выключена в настройках.",
@@ -1400,6 +1400,12 @@ const DEFAULT_SETTINGS = {
   // The template ordinary notes are built on, shown to the assistant in every
   // request. Empty finds it by name; "-" switches the whole thing off.
   standardTemplate: "",
+  // The phone's feed and its circles leave these out; the assistant does not.
+  // Folders and tags one per line. Boards are machinery, so off by default.
+  feedHideFolders: "",
+  feedHideTags: "",
+  feedHideDaily: false,
+  feedHideBoards: true,
 
   // The bot that puts the vault on a phone. Off, and with no token, until
   // someone deliberately connects one.

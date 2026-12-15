@@ -156,9 +156,10 @@ class EltonAI extends ObsidianPlugin {
         if (this.settings.openOnStartup) this.activateView();
         if (this.settings.seenVersion !== this.manifest.version) {
           // Флаг раньше окна по той же причине, что и выше.
+          const prev = this.settings.seenVersion;
           this.settings.seenVersion = this.manifest.version;
           await this.saveSettings();
-          new WhatsNewModal(this.app, this, this.manifest.version).open();
+          new WhatsNewModal(this.app, this, this.manifest.version, prev).open();
         }
       }
     });

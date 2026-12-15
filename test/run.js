@@ -3019,6 +3019,35 @@ function eq(actual, expected, name) {
     eq(T.mergeAfterCheck("Коротко. Открою.", "Открыл заметку «Клаус», вот что в ней: фильм 2019 года про почтальона."), "Открыл заметку «Клаус», вот что в ней: фильм 2019 года про почтальона.", "полный второй ответ остаётся как есть");
   }
 
+  describe("Лента: что не показывать");
+  {
+    const files = [
+      ["Конспекты/Сон.md", {}], ["Конспекты/Деньги.md", { frontmatter: { tags: ["work/meetings"] } }],
+      ["Дневник/2026-12-14.md", {}], ["15-12-2026.md", {}], ["Проекты/Доска.md", { frontmatter: { "kanban-plugin": "board" } }],
+      ["Шаблоны/Шаблон.md", {}], ["Проекты/Задача.md", { tags: [{ tag: "#Задача" }] }], ["Архив/Старое.md", {}],
+    ];
+    const F = files.map(([p]) => { const f = new H.TFile(p); f.stat = { size: 999, mtime: 1, ctime: 1 }; return f; });
+    const meta = new Map(files.map(([p, m]) => [p, m]));
+    const app = H.fakeApp();
+    app.vault.getMarkdownFiles = () => F;
+    app.metadataCache.getFileCache = (f) => meta.get(f.path) || {};
+    const plugin = H.fakePlugin(app, { templateFolder: "Шаблоны", dailyFolder: "Дневник" });
+    plugin.vault.visible = () => true;
+    const B = new T.VaultBrowser(plugin);
+    B.visible = () => true;
+    const names = () => B.eligible().map((x) => x.split("/").pop().replace(/\.md$/, ""));
+    eq(names().join(","), "15-12-2026,Старое,2026-12-14,Деньги,Сон,Задача", "по умолчанию: без шаблонов и досок");
+    plugin.settings.feedHideDaily = true;
+    eq(names().join(","), "Старое,Деньги,Сон,Задача", "ежедневные: папка и имя-дата, сразу без ожидания");
+    plugin.settings.feedHideTags = "work\nзадача";
+    plugin.settings.feedHideFolders = "Архив/";
+    eq(names().join(","), "Сон", "вложенный тег, тег из текста без учёта регистра, папка");
+    plugin.settings.feedHideBoards = false;
+    ok(names().includes("Доска"), "доски можно вернуть");
+    const r = B.recent(20).items.map((x) => x.title);
+    ok(!r.includes("Шаблон") && !r.includes("Старое") && r.includes("Сон"), "кружки отсеивают то же, что лента");
+  }
+
   /* ── report ────────────────────────────────────────────── */
   console.log();
   for (const r of results) {

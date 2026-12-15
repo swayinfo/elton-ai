@@ -1545,6 +1545,27 @@ class AssistantSettingTab extends PluginSettingTab {
     };
     drawDevices();
 
+    /* ── 4. what the feed leaves out ───────────────────────── */
+    /* Asked for by a subscriber: daily notes and board cards crowded the
+       feed he opens to reread his summaries. Only the phone's view changes:
+       search, chat and the Folders tab still see everything. */
+    new Setting(c).setName(t("Hide from the feed")).setHeading();
+    c.createDiv({ cls: "oa-hint", text: t("These notes stay out of the feed and the circles above it. The assistant still finds and reads them, and they are still in the Folders tab.") });
+    const lines = (v) => String(v || "").split("\n").map((x) => x.trim()).filter(Boolean);
+    const feedChanged = async () => { await this.plugin.saveSettings(); const br = this.plugin.connector && this.plugin.connector.browser; if (br) br._deck = null; };
+    folderChips(c, this.app, () => lines(s.feedHideFolders),
+      async (list) => { s.feedHideFolders = list.join("\n"); await feedChanged(); },
+      t("No folders."), "folder-x");
+    folderChips(c, this.app, () => lines(s.feedHideTags),
+      async (list) => { s.feedHideTags = list.join("\n"); await feedChanged(); },
+      t("No tags."), "tag", true);
+    new Setting(c).setName(t("Daily notes"))
+      .setDesc(t("Today's note keeps its circle at the start of the row."))
+      .addToggle((x) => x.setValue(!!s.feedHideDaily).onChange(async (v) => { s.feedHideDaily = v; await feedChanged(); }));
+    new Setting(c).setName(t("Kanban boards"))
+      .setDesc(t("The boards themselves. Card notes go by folder or tag."))
+      .addToggle((x) => x.setValue(s.feedHideBoards !== false).onChange(async (v) => { s.feedHideBoards = v; await feedChanged(); }));
+
     /* ── folded: everything else ───────────────────────────── */
     this.advanced(c, "connector", (a) => {
       this.section(a, t("Quick capture"));
@@ -1559,7 +1580,7 @@ class AssistantSettingTab extends PluginSettingTab {
       if (cn.quickTo === "note") {
         this.folderField(
           new Setting(a).setName(t("Folder for quick notes"))
-            .setDesc(t("Start typing and pick from your own folders. Empty means the folder for new notes from the Vault tab.")),
+            .setDesc(t("Start typing and pick from your own folders. Empty means the folder for new notes from Access → Where things live.")),
           () => cn.quickFolder || "",
           async (v) => { cn.quickFolder = v; await this.plugin.saveSettings(); },
           "Inbox");

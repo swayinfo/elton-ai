@@ -14,7 +14,7 @@
 
 /* The release whose news the What's new window tells. Fixes on top of it
    (4.1.1 and the like) bring the same story to whoever has not seen it yet. */
-const WHATS_NEW = "5.0";
+const WHATS_NEW = "5.0.1";
 
 /* Complaints, ideas and "it does not work" — one Telegram bot, the same
    way Book Reader does it. No GitHub account, no form. */
@@ -77,7 +77,7 @@ function accessCards(c, s, onPick) {
 }
 
 /** Folders chosen as chips, added from a list of the real ones. */
-function folderChips(c, app, get, set, emptyText, icon) {
+function folderChips(c, app, get, set, emptyText, icon, tags) {
   const wrap = c.createDiv({ cls: "oa-chips" });
   const paint = () => {
     wrap.empty();
@@ -94,8 +94,8 @@ function folderChips(c, app, get, set, emptyText, icon) {
     }
     const add = wrap.createEl("button", { cls: "oa-fchip-add" });
     setIcon(add.createSpan(), "plus");
-    add.createSpan({ text: t("Add a folder") });
-    add.onclick = () => new FolderPickModal(app, async (path) => {
+    add.createSpan({ text: tags ? t("Add a tag") : t("Add a folder") });
+    add.onclick = () => new (tags ? TagPickModal : FolderPickModal)(app, async (path) => {
       if (!path || get().includes(path)) return;
       await set(get().concat([path]));
       paint();
@@ -116,6 +116,22 @@ class FolderPickModal extends FuzzyBase {
   }
   getItems() { return allFolders(this.app).filter(Boolean); }
   getItemText(item) { return item; }
+  onChooseItem(item) { this.onPick(item); }
+}
+
+/** Pick one of the vault's own tags. Nested ones are listed too. */
+class TagPickModal extends FuzzyBase {
+  constructor(app, onPick) {
+    super(app);
+    this.onPick = onPick;
+    this.setPlaceholder(t("Start typing a tag…"));
+  }
+  getItems() {
+    let all = {};
+    try { all = this.app.metadataCache.getTags() || {}; } catch { all = {}; }
+    return Object.keys(all).map((x) => x.replace(/^#/, "")).sort((a, b) => a.localeCompare(b));
+  }
+  getItemText(item) { return "#" + item; }
   onChooseItem(item) { this.onPick(item); }
 }
 
@@ -525,10 +541,12 @@ class DeviceApprovalModal extends Modal {
 }
 
 class WhatsNewModal extends Modal {
-  constructor(app, plugin, version) {
+  /** `prev` — the version seen before this update; empty when opened by hand. */
+  constructor(app, plugin, version, prev) {
     super(app);
     this.plugin = plugin;
     this.version = version;
+    this.prev = prev || "";
   }
 
   onClose() { this.contentEl.empty(); }
@@ -549,6 +567,14 @@ class WhatsNewModal extends Modal {
       b.createDiv({ cls: "oa-wn-title", text: title });
       b.createDiv({ cls: "oa-wn-text", text });
     };
+    // 5.0.1 first. Someone already on 5.0 has read the rest; someone coming
+    // from 4.x, or opening this by hand, gets the whole of 5.0 below it.
+    item("eye-off", t("Choose what the phone's feed shows"),
+      t("Hide folders, tags, daily notes or kanban boards from the feed. The assistant still sees them. Settings → Connections → Phone."));
+    item("wrench", t("Fixes"),
+      t("Templates no longer show in the circles above the feed, and a changed setting reaches the feed at once."));
+    if (/^5\.0\./.test(this.prev)) return this.buttons(c);
+    list.createDiv({ cls: "oa-wn-sub", text: t("Also in 5.0") });
     item("plug-zap", t("Your Claude or ChatGPT subscription"),
       t("Claude Code or Codex can answer — no key, no balance. Settings → Connections → MCP."));
     item("youtube", t("Send a link: a video or an article"),
@@ -563,7 +589,10 @@ class WhatsNewModal extends Modal {
       t("Settings → Elton AI → Guide."));
     item("sliders-horizontal", t("Simpler settings"),
       t("Fewer tabs, fewer switches. The phone, Telegram and MCP live under Connections."));
+    this.buttons(c);
+  }
 
+  buttons(c) {
     const nav = c.createDiv({ cls: "oa-onb-nav" });
     const guide = nav.createEl("button", { text: t("Open the guide") });
     guide.onclick = () => { this.close(); new GuideModal(this.app, this.plugin).open(); };

@@ -150,15 +150,55 @@ class VaultBrowser {
     };
   }
 
+  /**
+   * What stays out of the feed and the circles above it: the templates, and
+   * whatever the person listed under «Hide from the feed» — folders, tags,
+   * daily notes, kanban boards. Only the phone's view; the assistant still
+   * searches and reads all of it.
+   * `key` changes whenever any of that does, so the cached deck is redrawn
+   * at once instead of up to ten minutes later.
+   */
+  feedFilter() {
+    const s = this.s;
+    const words = (v) => String(v || "").split(/[\n,]/).map((x) => x.trim()).filter(Boolean);
+    const folders = words(s.feedHideFolders).map((x) => x.replace(/^\/+|\/+$/g, "")).filter(Boolean);
+    const tpl = (this.V.templateFolder && this.V.templateFolder()) || "";
+    if (tpl) folders.push(tpl);
+    const tags = words(s.feedHideTags).map((x) => x.replace(/^#/, "").toLowerCase()).filter(Boolean);
+    const daily = !!s.feedHideDaily;
+    const dir = daily ? ((this.V.dailyFolder && this.V.dailyFolder()) || "") : "";
+    const boards = s.feedHideBoards !== false;
+    const inside = (p, d) => p === d || p.startsWith(d + "/");
+    const DATE = /^(\d{4}[-._]\d{1,2}[-._]\d{1,2}|\d{1,2}[-._]\d{1,2}[-._]\d{4}|\d{8})$/;
+    const hide = (f) => {
+      if (folders.some((d) => inside(f.path, d))) return true;
+      if (daily && ((dir && inside(f.path, dir)) || DATE.test(f.basename))) return true;
+      if (!tags.length && !boards) return false;
+      const cache = this.app.metadataCache.getFileCache(f) || {};
+      const fm = cache.frontmatter || {};
+      if (boards && fm["kanban-plugin"]) return true;
+      if (!tags.length) return false;
+      const have = [];
+      const fmTags = fm.tags != null ? fm.tags : fm.tag;
+      (Array.isArray(fmTags) ? fmTags : fmTags != null ? String(fmTags).split(/[\s,]+/) : [])
+        .forEach((x) => have.push(String(x).replace(/^#/, "").toLowerCase()));
+      (cache.tags || []).forEach((x) => have.push(String(x.tag).replace(/^#/, "").toLowerCase()));
+      // A hidden #work hides #work/meetings too, the way Obsidian's search does.
+      return have.some((h) => tags.some((x) => h === x || h.startsWith(x + "/")));
+    };
+    const key = [folders.join("\n"), tags.join(","), daily ? "d:" + dir : "", boards ? "b" : ""].join("|");
+    return { hide, key };
+  }
+
   /** Notes worth showing in a feed: real writing, not machinery. */
   eligible() {
+    const ff = this.feedFilter();
     const key = this.app.vault.getMarkdownFiles().length + "|" + (this.s.privateFolders || "")
-      + "|" + (this.s.scopeFolders || "") + "|" + this.s.scopeMode;
+      + "|" + (this.s.scopeFolders || "") + "|" + this.s.scopeMode + "|" + ff.key;
     if (this._deck && this._deck.key === key && Date.now() - this._deck.at < 10 * 60e3) return this._deck.list;
-    const tpl = (this.V.templateFolder && this.V.templateFolder()) || "";
     const list = this.app.vault.getMarkdownFiles()
       .filter((f) => this.visible(f.path))
-      .filter((f) => !(tpl && (f.path === tpl || f.path.startsWith(tpl + "/"))))
+      .filter((f) => !ff.hide(f))
       .filter((f) => f.stat.size > 220)
       .map((f) => f.path)
       .sort();
@@ -292,8 +332,11 @@ class VaultBrowser {
       const d = this.V.dailyNote && this.V.dailyNote("today");
       if (d && this.visible(d.path)) today = { path: d.path, title: d.basename, mtime: d.stat.mtime };
     } catch { /* no daily notes in this vault */ }
+    // Today's note keeps its circle even with daily notes hidden: it is the
+    // «Today» button, not part of the feed.
+    const ff = this.feedFilter();
     const items = this.app.vault.getMarkdownFiles()
-      .filter((f) => this.visible(f.path) && (!today || f.path !== today.path))
+      .filter((f) => this.visible(f.path) && !ff.hide(f) && (!today || f.path !== today.path))
       .sort((a, b) => b.stat.mtime - a.stat.mtime)
       .slice(0, Math.max(1, Math.min(30, n)))
       .map((f) => ({ path: f.path, title: f.basename, mtime: f.stat.mtime, folder: f.parent && f.parent.path !== "/" ? f.parent.path : "" }));

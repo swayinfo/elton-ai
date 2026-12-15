@@ -706,4 +706,22 @@ Object.assign(RU, {
   "Still stuck?": "Не помогло?",
   "Write to @elton_feedback_bot in Telegram — a plain message is enough, a screenshot helps. Every one is read.":
     "Напишите в Телеграм @elton_feedback_bot — обычным сообщением, скриншот поможет. Читаем каждое.",
+  // 5.0.1: what the phone's feed leaves out
+  "Hide from the feed": "Не показывать в ленте",
+  "These notes stay out of the feed and the circles above it. The assistant still finds and reads them, and they are still in the Folders tab.":
+    "Эти заметки не попадут в ленту и в кружки над ней. Ассистент по-прежнему их находит и читает, и они остаются во вкладке «Папки».",
+  "No folders.": "Папок нет.",
+  "No tags.": "Тегов нет.",
+  "Add a tag": "Добавить тег",
+  "Start typing a tag…": "Начните печатать тег…",
+  "Today's note keeps its circle at the start of the row.": "Сегодняшняя заметка всё равно остаётся первым кружком.",
+  "Kanban boards": "Канбан-доски",
+  "The boards themselves. Card notes go by folder or tag.": "Сами доски. Заметки-карточки убираются папкой или тегом.",
+  "Choose what the phone's feed shows": "Вы выбираете, что показывать в ленте",
+  "Hide folders, tags, daily notes or kanban boards from the feed. The assistant still sees them. Settings → Connections → Phone.":
+    "Папки, теги, ежедневные заметки и канбан-доски можно убрать из ленты на телефоне. Ассистент их по-прежнему видит. Настройки → Подключения → Телефон.",
+  "Fixes": "Исправления",
+  "Templates no longer show in the circles above the feed, and a changed setting reaches the feed at once.":
+    "Шаблоны больше не попадают в кружки над лентой, а изменённая настройка доходит до ленты сразу.",
+  "Also in 5.0": "Ещё в 5.0",
 });
