@@ -639,8 +639,8 @@ async function buildSystemPrompt(plugin, { written = false, channel = "", screen
     try {
       const f = plugin.vault.resolve(s.contextNote);
       if (f) {
-        const body = stripMarkdown(await plugin.app.vault.cachedRead(f)).slice(0, 4000);
-        if (body) lines.push("", "What the user told you about themselves and their work:", body);
+        const { body, clipped } = limitNoteText(stripMarkdown(await plugin.app.vault.cachedRead(f)), s.contextNoteLimit);
+        if (body) lines.push("", "What the user told you about themselves and their work:", body, ...(clipped ? ["[Context note truncated.]"] : []));
       }
     } catch {}
   }
@@ -821,17 +821,7 @@ class Agent {
     let opener = userText;
     if (active && s.canRead && V.inScope(active.path)) {
       try {
-        /* How much of the open note comes along.
-           It was 1500 characters, which on a daily note is the frontmatter,
-           the button row and the habits — everything except what was written
-           that day. Asked about a 48 KB note, the assistant said there was no
-           material in it, and from where it sat that was true.
-           Now it gets a real read, and when even that is not the whole note
-           it is TOLD so — otherwise it treats the opening as the article and
-           answers confidently about a note it has only glanced at. */
-        const LIMIT = 6000;
-        const body = await V.read(active, LIMIT);
-        const clipped = body.endsWith("…");
+        const { body, clipped } = limitNoteText(await plugin.app.vault.cachedRead(active), s.openNoteLimit);
         const note = clipped
           ? `\n[This is only the beginning of the note — it is longer than what you can see here. Read the whole thing with read_note("${active.path}") before answering anything about its contents.]`
           : "";
@@ -961,7 +951,7 @@ class Agent {
            it is many notes on purpose, sized by the tool itself, and cutting
            it here is how "all my thoughts for November" ended on the 6th. */
         const cap = call.function && LONG_RESULT_TOOLS.has(call.function.name) ? 64000 : 8000;
-        messages.push({ role: "tool", tool_call_id: call.id, content: String(result).slice(0, cap) });
+        messages.push({ role: "tool", tool_call_id: call.id, content: call.function.name === "read_note" ? String(result) : String(result).slice(0, cap) });
       }
     }
 
@@ -1039,19 +1029,12 @@ class Agent {
       }
 
       case "read_note": {
+        if (!s.canRead) return "Reading notes is switched off.";
         const f = V.resolve(args.path);
         if (!f) return `No note called "${args.path}".`;
         this.noteSource(f);
         onEvent({ kind: "action", text: t("Read: {0}", f.basename) });
-        /* Long enough to hold a real note.
-           At 6000 characters a working daily note arrives as a third of
-           itself, and nothing said so — so a rewrite built on it would have
-           replaced the file with its own opening. Raised, and when a note is
-           still longer than this the model is told which tool it may no
-           longer use. */
-        const READ_LIMIT = 20000;
-        const body = await V.read(f, READ_LIMIT);
-        const clipped = body.endsWith("…");
+        const { body, clipped } = limitNoteText(await plugin.app.vault.cachedRead(f), s.readNoteLimit);
         const warn = clipped
           ? `\n\n[This note is longer than what you can see here — the text above stops partway through. Do NOT call rewrite_note on it: you would replace the whole note with this fragment. Use replace_in_note for the parts you can see, or grep to find the rest.]`
           : "";

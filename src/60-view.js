@@ -282,6 +282,7 @@ class AssistantView extends ItemView {
   }
 
   async onOpen() {
+    this.noteLimitWarningClosed = false;
     /* Clicking the panel's own tab in the sidebar should leave the cursor in
        the message box, as the ribbon button does. Not in the first moments
        after the panel opens: on startup that would pull focus out of the note
@@ -324,7 +325,11 @@ class AssistantView extends ItemView {
     this.registerEvent(this.app.workspace.on("file-open", () => this.updateNoteChip()));
     this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.updateNoteChip()));
   }
-  async onClose() { this.teardown(); }
+  async onClose() {
+    this.noteLimitWarningClosed = true;
+    this.stopNoteLimitWarning?.();
+    this.teardown();
+  }
 
   /**
    * Whatever markdown is in front of the user right now.
@@ -345,6 +350,7 @@ class AssistantView extends ItemView {
 
   /** Voice-first: the reactor is the whole interface. */
   renderReactor() {
+    this.stopNoteLimitWarning?.();
     const root = this.contentEl;
     root.empty();
     root.addClass("oa-host");
@@ -705,6 +711,7 @@ class AssistantView extends ItemView {
 
   /* ── text-first layout ──────────────────────────────────── */
   renderChat() {
+    this.stopNoteLimitWarning?.();
     const root = this.contentEl;
     root.empty();
     root.addClass("oa-host");
@@ -770,6 +777,7 @@ class AssistantView extends ItemView {
 
     this.noteEl = wrap.createDiv({ cls: "oa-chat-note" });
     this.updateNoteChip();
+    const noteLimitWarning = wrap.createDiv({ cls: "oa-chat-note-warning", attr: { role: "status" } });
 
     /* Pictures waiting to be sent, above the input — and three ways in:
        Ctrl+V, dropping a file on the panel, the paperclip. */
@@ -828,7 +836,10 @@ class AssistantView extends ItemView {
     // switching modes or restarting Obsidian.
     const draft = this.loadDraft();
     if (draft) { this.input.value = draft; window.setTimeout(grow, 0); }
-    this.input.addEventListener("input", () => { grow(); this.saveDraftSoon(); this.mention.update(); });
+    this.input.addEventListener("input", () => {
+      grow(); this.saveDraftSoon(); this.mention.update();
+      this.refreshNoteLimitWarning?.();
+    });
     this.input.addEventListener("blur", () => window.setTimeout(() => { if (document.activeElement !== this.input) this.mention.hide(); }, 150));
     this.histPos = -1;
     this.input.addEventListener("keydown", (e) => {
@@ -860,6 +871,7 @@ class AssistantView extends ItemView {
     // Below the composer: in an empty conversation it takes half the height,
     // so the box sits in the middle instead of at the very bottom.
     wrap.createDiv({ cls: "oa-chat-spacer" });
+    this.startNoteLimitWarning(noteLimitWarning);
   }
 
   /* ── the message box: draft, history, back to the note ──── */
@@ -884,6 +896,7 @@ class AssistantView extends ItemView {
   afterInputChange() {
     if (this.grow) this.grow();
     this.saveDraftSoon();
+    this.refreshNoteLimitWarning?.();
   }
 
   /** What you typed and sent in this panel, oldest first. */
@@ -1075,10 +1088,130 @@ class AssistantView extends ItemView {
     refresh.onclick = () => {
       const now = this.syncActiveNote();
       this.updateNoteChip();
+      this.refreshNoteLimitWarning?.(true);
       new Notice(now ? t("Now reading: {0}", now.basename) : t("No note in front of you"));
     };
     this.noteEl.toggleClass("is-hidden", false);
     this.paintNoteActs();
+    this.refreshNoteLimitWarning?.();
+  }
+
+  startNoteLimitWarning(box) {
+    if (this.noteLimitWarningClosed) return;
+    const { vault, metadataCache } = this.app;
+    const snapshot = () => {
+      const { settings: s, lastNote } = this.plugin;
+      return [
+        this.input.value, lastNote, lastNote?.path, this.messages, LANG, s.viewMode,
+        s.canRead, s.scopeMode, s.scopeFolders, s.privateFolders,
+        s.contextNote, s.contextNoteLimit, s.openNoteLimit, s.readNoteLimit,
+      ];
+    };
+    const matches = (a, b) => a?.length === b.length && a.every((value, i) => value === b[i]);
+    let pending, timer, targetsTimer;
+    const refresh = (force = false, checkTargets = false) => {
+      const inputs = snapshot();
+      const sameInputs = matches(pending?.inputs, inputs);
+      if (sameInputs && !force && !checkTargets) return;
+      let notes = [];
+      try { notes = this.noteLimitWarningNotes(); }
+      catch { /* A resolution error leaves the warning empty. */ }
+      const targets = notes.flatMap(({ file, role }) => [file, file.path, role]);
+      if (sameInputs && !force && matches(pending.targets, targets)) return;
+      const now = { inputs, targets };
+      pending = now;
+      const isCurrent = () => {
+        // A queued file event can change which notes this result describes.
+        if (targetsTimer != null) refreshTargets();
+        if (pending !== now) return false;
+        if (matches(inputs, snapshot())) return true;
+        pending = null;
+        return false;
+      };
+      box.empty();
+      window.clearTimeout(timer);
+      timer = window.setTimeout(async () => {
+        if (!isCurrent()) return;
+        let lines;
+        try {
+          lines = await this.noteLimitWarnings(notes);
+        } catch { lines = []; }
+        if (!isCurrent()) return;
+        for (const text of lines) box.createDiv({ text });
+      }, 75);
+    };
+    const refreshTargets = () => {
+      window.clearTimeout(targetsTimer);
+      targetsTimer = null;
+      refresh(false, true);
+    };
+    const targetsChanged = () => {
+      if (targetsTimer == null) targetsTimer = window.setTimeout(refreshTargets, 75);
+    };
+    const vaultRefs = ["create", "delete", "rename"].map((event) => vault.on(event, targetsChanged));
+    vaultRefs.push(vault.on("modify", (file) => {
+      if (pending?.targets.includes(file.path)) refresh(true);
+    }));
+    const resolved = metadataCache.on("resolved", targetsChanged);
+    // Settings and programmatic draft resets can change without an input event.
+    const observer = window.setInterval(refresh, 200);
+    this.refreshNoteLimitWarning = refresh;
+    this.stopNoteLimitWarning = () => {
+      pending = null;
+      window.clearTimeout(timer);
+      window.clearTimeout(targetsTimer);
+      targetsTimer = null;
+      window.clearInterval(observer);
+      for (const ref of vaultRefs) vault.offref(ref);
+      metadataCache.offref(resolved);
+      box.empty();
+      this.refreshNoteLimitWarning = this.stopNoteLimitWarning = null;
+    };
+    refresh();
+  }
+
+  noteLimitWarningNotes() {
+    const { settings: s, vault: bridge, lastNote } = this.plugin;
+    if (!s.canRead || s.viewMode !== "chat") return [];
+    const { vault, metadataCache } = this.app;
+    const notes = [];
+    const add = (file, role, limit, strip = false) => {
+      if (file?.extension === "md" && bridge.inScope(file.path)) notes.push({ file, role, limit, strip });
+    };
+    if (s.contextNote) add(bridge.resolve(s.contextNote), t("Permanent context"), s.contextNoteLimit, true);
+    if (lastNote) add(vault.getAbstractFileByPath(lastNote.path), t("Open note"), s.openNoteLimit);
+
+    // Match withMentions: same link syntax, vault-relative resolution, one entry per path.
+    const linked = new Set();
+    for (const [, name] of this.input.value.matchAll(/\[\[([^[\]|#]+)(?:[#|][^[\]]*)?\]\]/g)) {
+      const file = metadataCache.getFirstLinkpathDest(name.trim(), "");
+      if (!file || linked.has(file.path)) continue;
+      linked.add(file.path);
+      add(file, t("Linked note"), s.readNoteLimit);
+    }
+    return notes;
+  }
+
+  async noteLimitWarnings(notes) {
+    const { vault } = this.app;
+    const threshold = this.plugin.settings.contextNoteLimit;
+    const reads = new Map();
+    const sizes = await Promise.all(notes.map(async ({ file, role, limit, strip }) => {
+      if (!reads.has(file.path)) reads.set(file.path, vault.cachedRead(file));
+      const raw = await reads.get(file.path);
+      const text = strip ? stripMarkdown(raw) : raw;
+      const { body, clipped } = limitNoteText(text, limit);
+      const used = Array.from(body).length;
+      return { role, name: file.basename, limit, size: clipped ? Array.from(text).length : used, used, clipped };
+    }));
+    const lines = [];
+    let total = 0;
+    for (const { role, name, limit, size, used, clipped } of sizes) {
+      total += used;
+      if (clipped) lines.push(t("{0} «{3}» exceeds its limit ({1} characters, limit {2}).", role, size, limit, name));
+    }
+    if (total > threshold) lines.push(t("Notes together exceed the threshold ({0} characters after individual limits, threshold {1}).", total, threshold));
+    return lines;
   }
 
   /** Every visible change to what the assistant is doing routes through here. */

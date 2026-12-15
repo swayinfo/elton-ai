@@ -1960,7 +1960,7 @@ function eq(actual, expected, name) {
       const plugin = H.fakePlugin(app, {});
       plugin.lastNote = new H.TFile("Дневники/06-09-2026.md");
       plugin.ai = { skillIndex: async () => [] };
-      plugin.vault.read = async () => "тело ежедневной заметки";
+      app.vault.cachedRead = async () => "тело ежедневной заметки";
       plugin.vault.inScope = () => true;
       const agent = new T.Agent(plugin);
       // Ход состоит из нескольких заходов к модели; нас интересует первый —
@@ -1978,6 +1978,7 @@ function eq(actual, expected, name) {
 
     const local = await askedWith("");
     ok(local.includes("open on the user's screen"), "в панели открытая заметка по-прежнему подсказка");
+    ok(local.includes("тело ежедневной заметки"), "в панели текст открытой заметки передаётся модели");
 
     for (const ch of ["connector", "telegram"]) {
       const remote = await askedWith(ch);
@@ -3020,6 +3021,10 @@ function eq(actual, expected, name) {
   }
 
   /* ── report ────────────────────────────────────────────── */
+  describe("Лимиты контекста заметок");
+  try { await require("./note-limits")(); ok(true, "настройки, чтение и передача заметок"); }
+  catch (e) { ok(false, "настройки, чтение и передача заметок", e.stack); }
+
   console.log();
   for (const r of results) {
     if (r.head) { console.log(`\n  ${r.head}`); continue; }

@@ -1,6 +1,15 @@
 /* ── Russian for what arrived in 5.0 ──────────────────────────
  * The index in a place of its own, and the guide. */
 Object.assign(RU, {
+  /* chat note limits */
+  "Permanent context": "Постоянный контекст",
+  "Open note": "Открытая заметка",
+  "Linked note": "Заметка по ссылке",
+  "{0} «{3}» exceeds its limit ({1} characters, limit {2}).":
+    "{0} «{3}» превышает свой лимит ({1} симв., лимит {2}).",
+  "Notes together exceed the threshold ({0} characters after individual limits, threshold {1}).":
+    "Заметки вместе превышают порог ({0} симв. после индивидуальных лимитов, порог {1}).",
+
   /* what's new in 5.0 */
   "The index has a place of its own": "У индекса — своё место",
   "Search by meaning moved out of the depths of Access: an Index tab in settings and a window behind the brain button in the panel. How many notes are in it and waiting, the button — and a box to try a search right there.":

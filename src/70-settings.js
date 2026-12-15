@@ -348,6 +348,37 @@ class AssistantSettingTab extends PluginSettingTab {
         a.createDiv({ cls: "oa-index-status", text: t("Spent this session") + ": " + this.plugin.spend.sessionLine() });
       }
     });
+
+    new Setting(c).setName(t("Limits")).setHeading();
+    const warning = c.createDiv({ cls: "oa-warn oa-note-limits-warning" });
+    const lead = warning.createEl("p");
+    lead.createEl("strong", { text: t("⚠️ Text beyond the limit will be cut off.") });
+    lead.appendText(" " + t("The note itself will remain unchanged."));
+    warning.createEl("p", { text: t("For example, if a note contains 32,000 characters and you set the limit to 30000, the AI will receive only the first 30,000 characters. The remaining 2,000 characters will be cut off when sent.") });
+    warning.createEl("p", { text: t("Allowed values range from 1 to 1,000,000 characters. The model has a shared limit for notes, chat history and instructions.") });
+
+    for (const [key, label, description] of [
+      ["openNoteLimit", "Open note limit", "The maximum number of characters the AI receives from the open note with each message."],
+      ["readNoteLimit", "Read-on-request limit", "The maximum number of characters the AI receives when you ask it to read a note."],
+      ["contextNoteLimit", "Permanent context limit", "The maximum number of characters the AI receives with each message from a note with instructions or project details. You can choose the note in the “Context note” section."],
+    ]) {
+      new Setting(c).setName(t(label))
+        .setDesc(t(description))
+        .addText((tx) => {
+          tx.setValue(String(s[key]));
+          tx.inputEl.addEventListener("change", async () => {
+            const v = tx.inputEl.value;
+            const value = /^\d+$/.test(v) ? Number(v) : NaN;
+            if (validNoteLimit(value)) {
+              s[key] = value;
+              tx.inputEl.value = String(s[key]);
+              await this.plugin.saveSettings();
+            } else {
+              tx.inputEl.value = String(s[key]);
+            }
+          });
+        });
+    }
   }
 
   /* ── access ─────────────────────────────────────────────── */
@@ -710,7 +741,7 @@ class AssistantSettingTab extends PluginSettingTab {
   tabPersona(c) {
     const s = this.s;
     new Setting(c)
-      .setName(t("What should it be called?"))
+      .setName(t("What will I call it?"))
       .setDesc(t("The assistant answers to this name and uses it when it introduces itself."))
       .addText((tx) => tx.setValue(s.assistantName).onChange(async (v) => {
         s.assistantName = v || "Elton AI"; await this.plugin.saveSettings(); this.plugin.refreshViews();
