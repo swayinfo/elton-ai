@@ -122,6 +122,7 @@ function guideChapters() {
         ] },
         { title: t("Everything about the index in one place"), text: [
           t("The Index tab in settings, the brain button in the panel's header or the command «Index: search by meaning»: how many notes are in it, how many are waiting, the button to update — and a box to try a search right there."),
+          t("The index may be made by a service other than the one that answers: «What the index is made with». Handy when yours has no embedding models."),
         ], action: { label: t("Open the index"), index: true } },
       ],
     },
@@ -258,7 +259,7 @@ function guideChapters() {
           t("«Your vault»: where things live (folders for new notes, daily notes and templates, the template for ordinary notes), what it knows about your vault (a map of folders and your own description of your system), search and the web."),
         ], action: { label: t("Open the Access tab"), tab: "access" } },
         { title: t("Index"), text: [
-          t("The switch for search by meaning; how many notes are in the index and how many are waiting; the button; a box to try a search; keeping it up to date by itself, the weekly reminder, folders left out."),
+          t("The switch for search by meaning; how many notes are in the index and how many are waiting; the button; which service and model make it; a box to try a search; keeping it up to date by itself, the weekly reminder, folders left out."),
           t("Under «Advanced» — rebuilding the index from scratch."),
         ], action: { label: t("Open the Index tab"), tab: "index" } },
         { title: t("Scenarios"), text: [
@@ -280,6 +281,9 @@ function guideChapters() {
         ], action: { label: t("Open the AI tab"), tab: "ai" } },
         { title: t("It does not find a note"), text: [
           t("The note is in a private or left-out folder, or the index is behind: open the index and see how many are waiting."),
+        ], action: { label: t("Open the index"), index: true } },
+        { title: t("The index is not built"), text: [
+          t("The answer is 404 or «no such model»: the service you use has no embedding models. Open the index, then «What the index is made with», and choose another service: Elton AI, OpenRouter or a model on this computer. The assistant goes on answering through yours."),
         ], action: { label: t("Open the index"), index: true } },
         { title: t("The phone does not connect"), text: [
           t("On the computer, «Phone» must be on and Obsidian open; a new device has to be allowed with «Allow». No Elton AI key — no phone."),

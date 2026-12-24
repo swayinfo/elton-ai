@@ -1858,6 +1858,10 @@ body.is-mobile .oa-gallery { grid-template-columns: 1fr 1fr; }
 .oa-ix-fold > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-muted); list-style: none; }
 .oa-ix-fold > summary::before { content: "›"; display: inline-block; width: 1em; transition: transform 150ms ease; }
 .oa-ix-fold[open] > summary::before { transform: rotate(90deg); }
+.oa-ix-fold[open] > summary { margin-bottom: 8px; }
+/* Who makes the index: right under the card, so no rule between them. */
+.oa-ix-maker { border-top: none; padding-top: 0; margin: 8px 0 4px; }
+.oa-ix-maker-now { margin-left: 8px; font-weight: 400; color: var(--text-faint); overflow-wrap: anywhere; }
 .oa-ix-explain p { font-size: 12.5px; line-height: 1.55; color: var(--text-muted); margin: 8px 0; }
 @media (max-width: 560px) { .oa-ix-row { flex-wrap: wrap; } .oa-ix-row button { width: 100%; } }
 

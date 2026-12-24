@@ -677,8 +677,8 @@ Object.assign(RU, {
     "Голосовые ответы вкл/выкл; язык, на котором вы говорите; движок речи — облачный (лучшее качество, тратит токены) или системный голос (бесплатно, без интернета) — и скорость.",
   "On top — the three levels and the private folders. Then the edit history, each change with Undo.":
     "Сверху — три уровня доступа и приватные папки. Дальше — история правок, у каждой правки кнопка «Отменить».",
-  "The switch for search by meaning; how many notes are in the index and how many are waiting; the button; a box to try a search; keeping it up to date by itself, the weekly reminder, folders left out.":
-    "Выключатель поиска по смыслу; сколько заметок в индексе и сколько ждут; кнопка; поле, чтобы проверить поиск; самообновление, еженедельное напоминание, исключённые папки.",
+  "The switch for search by meaning; how many notes are in the index and how many are waiting; the button; which service and model make it; a box to try a search; keeping it up to date by itself, the weekly reminder, folders left out.":
+    "Выключатель поиска по смыслу; сколько заметок в индексе и сколько ждут; кнопка; каким сервисом и моделью его считать; поле, чтобы проверить поиск; самообновление, еженедельное напоминание, исключённые папки.",
   "Open the Index tab": "Открыть вкладку «Индекс»",
   "Two lists: by a phrase and on a schedule. A card for each — tap to edit, the switch to turn it off. «Add» makes a new one: a name, its phrases and what to do.":
     "Два списка: по фразе и по расписанию. У каждого сценария карточка — нажать, чтобы изменить, переключатель — чтобы выключить. «Добавить» создаёт новый: название, фразы и что сделать.",
@@ -737,4 +737,39 @@ Object.assign(RU, {
   "Also in 5.0.1": "Ещё в 5.0.1",
   "Empty means the whole vault. Add folders or tags here and the feed shows only notes from them; what is hidden above stays hidden.":
     "Пусто — всё хранилище. Добавьте папки или теги, и в ленте будут только заметки из них; скрытое выше остаётся скрытым.",
+  // 5.0.3: who makes the index
+  "What the index is made with": "Чем считать индекс",
+  "Service": "Сервис",
+  "The text of your notes goes here when they are indexed. The assistant may answer through another one.":
+    "Сюда уходит текст заметок, когда строится индекс. Ассистент может отвечать через другой сервис.",
+  "As on the AI tab: {0}": "Как на вкладке «ИИ»: {0}",
+  "The bot @elton_ai_obsidian_bot gives one. There is a free trial.": "Ключ выдаёт бот @elton_ai_obsidian_bot. Есть бесплатная проба.",
+  "Empty means {0}. After a change the index has to be rebuilt.": "Пусто — значит {0}. После смены модели индекс надо пересобрать.",
+  "Empty means {0}; in Ollama download it first: ollama pull {0}. After a change the index has to be rebuilt.":
+    "Пусто — значит {0}; в Ollama её надо сначала скачать: ollama pull {0}. После смены модели индекс надо пересобрать.",
+  "{0} needs a key. Paste it below, under «What the index is made with».": "Для {0} нужен ключ. Вставьте его ниже, в «Чем считать индекс».",
+  "This index was made with {0}, and now {1} is chosen. Until it is rebuilt, notes are found only by words.":
+    "Индекс сделан моделью {0}, а сейчас выбрана {1}. Пока его не пересобрать, заметки ищутся только по словам.",
+  "Rebuild the index": "Пересобрать индекс",
+  "Made with another model — rebuild it": "Сделан другой моделью — пересоберите",
+  "The index was made with another model. Rebuild it with the button above.": "Индекс сделан другой моделью. Пересоберите его кнопкой выше.",
+  "The index was made with another model: {0} numbers per note in it, {1} from the one chosen now. Rebuild the index or choose the old model again.":
+    "Индекс сделан другой моделью: в нём по {0} чисел на заметку, а выбранная сейчас даёт {1}. Пересоберите индекс или верните прежнюю модель.",
+  "{0} said: {1}": "{0} ответил: {1}",
+  "Nothing was indexed: {0} has no embedding model {1}. Choose another service or model: Index tab → «What the index is made with». Its answer: {2}.":
+    "Не проиндексировалось ничего: у {0} нет модели эмбеддингов {1}. Выберите другой сервис или модель: вкладка «Индекс» → «Чем считать индекс». Ответ сервиса: {2}.",
+  "Nothing was indexed. The service {0} said: {1}. It is changed on the Index tab → «What the index is made with».":
+    "Не проиндексировалось ничего. Сервис {0} ответил: {1}. Сменить его можно на вкладке «Индекс» → «Чем считать индекс».",
+  "The index can be made by another service": "Индекс может считать другой сервис",
+  "The assistant answers through one service, and another makes the index: Elton AI, OpenRouter or a model on your computer. Settings → Index → «What the index is made with».":
+    "Ассистент отвечает через один сервис, а индекс считает другой: Elton AI, OpenRouter или модель на вашем компьютере. Настройки → Индекс → «Чем считать индекс».",
+  "Your own embedding model": "Своя модель эмбеддингов",
+  "The field for it is back, in the same place. After a change the plugin offers to rebuild the index.":
+    "Поле для неё вернулось, оно там же. После смены модели плагин предложит пересобрать индекс.",
+  "Also in 5.0.2": "Ещё в 5.0.2",
+  "The index may be made by a service other than the one that answers: «What the index is made with». Handy when yours has no embedding models.":
+    "Считать индекс может не тот сервис, который отвечает: «Чем считать индекс». Пригодится, если у вашего нет моделей эмбеддингов.",
+  "The index is not built": "Индекс не строится",
+  "The answer is 404 or «no such model»: the service you use has no embedding models. Open the index, then «What the index is made with», and choose another service: Elton AI, OpenRouter or a model on this computer. The assistant goes on answering through yours.":
+    "В ответе 404 или «нет такой модели»: у вашего сервиса нет моделей эмбеддингов. Откройте индекс → «Чем считать индекс» и выберите другой сервис: Elton AI, OpenRouter или модель на этом компьютере. Ассистент продолжит отвечать через ваш.",
 });

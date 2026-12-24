@@ -366,7 +366,9 @@ class EltonAI extends ObsidianPlugin {
     /* Models OpenRouter has retired fail every request with a 404, and the
        4.x default is a step behind. Healed here, said once, out loud. */
     const moved = migrateModels(this.settings);
-    if (raw.modelsUpdated !== "5.0") await this.saveData(this.settings);
+    // 5.0.3: the index has a service and a model of its own.
+    const embedMoved = !this.settings.embedModels && migrateEmbed(this.settings, await this.hasIndexOnDisk());
+    if (raw.modelsUpdated !== "5.0" || embedMoved) await this.saveData(this.settings);
     if (moved.length) {
       const list = moved.map(([a, b]) => `${a} → ${b}`).join("\n");
       window.setTimeout(() => new Notice(t("Models updated:\n{0}", list), 12000), 4000);
@@ -383,6 +385,28 @@ class EltonAI extends ObsidianPlugin {
       this.settings.cloudVoice = fixed;
       await this.saveData(this.settings);
     }
+  }
+
+  /**
+   * Is there an index with vectors in it? Asked once, by the 5.0.3 migration.
+   *
+   * The file being there is not enough: notes too short for a vector are noted
+   * down in it even when every request was refused. So a small file is read,
+   * and only one of several megabytes is taken at its word.
+   */
+  async hasIndexOnDisk() {
+    if (this.settings.embedIndexPath) return true;
+    const a = this.app.vault.adapter;
+    for (const end of ["", ".log", ".part"]) {
+      try {
+        const p = normalizePath(this.manifest.dir + "/embeddings.json" + end);
+        if (!(await a.exists(p))) continue;
+        const st = await a.stat(p);
+        if (st && st.size > 4000000) return true;
+        if (/"(?:b|v|embedding)":\s*["[]/.test(await a.read(p))) return true;
+      } catch { /* unreadable: the index itself will say so */ }
+    }
+    return false;
   }
 
   /**

@@ -3066,6 +3066,226 @@ function eq(actual, expected, name) {
     eq(T.notesLanguage(F(Array.from({ length: 40 }, (_, i) => "会议记录 " + i))), "Chinese, Japanese or Korean", "иероглифы");
   }
 
+  describe("5.0.3: индекс считает свой сервис своей моделью");
+  {
+    T.setLang("ru");
+    const keys = { obsimind: "ключ-элтон", openrouter: "", local: "", openai: "ключ-чужой" };
+    const bases = Object.assign({}, T.DEFAULT_SETTINGS.bases, { openai: "https://api.example.com/v1" });
+    const S = (x) => Object.assign({}, T.DEFAULT_SETTINGS, { embedModels: {}, keys, bases }, x);
+    const vec = (n) => Array.from({ length: n }, (_, i) => Math.cos(i) / 4);
+
+    // 1. у каждого сервиса — модель, которая у него есть
+    const def = (provider) => T.embedTarget(S({ provider })).model;
+    eq([def("obsimind"), def("openrouter"), def("openai"), def("local")],
+      ["baai/bge-m3", "baai/bge-m3", "text-embedding-3-small", "bge-m3"], "модель по умолчанию у каждого сервиса своя");
+    eq(T.embedTarget(S({ provider: "local", embedProvider: "нет-такого" })).id, "local", "незнакомый сервис — считает тот, что отвечает");
+    eq(T.embedTarget(S({ provider: "openai", embedModels: { openai: " мой-embed ", obsimind: "x" } })).model, "мой-embed", "вписанная руками модель — только своему сервису");
+
+    // 2. чат через один сервис, индекс через другой, ключи не путаются
+    const sent = [];
+    H.OBSIDIAN_STUB.requestUrl.fake = async (o) => {
+      sent.push(o);
+      const n = [].concat(JSON.parse(o.body).input).length;
+      return { status: 200, json: { data: Array.from({ length: n }, (_, index) => ({ index, embedding: vec(8) })), choices: [{ message: { content: "ok" } }] } };
+    };
+    const ai = new T.AIClient({ settings: S({ provider: "openai", embedProvider: "obsimind" }) });
+    await ai.embed("заметка");
+    await ai.embedMany(["а", "б"]);
+    await ai.chat([{ role: "user", content: "привет" }]);
+    H.OBSIDIAN_STUB.requestUrl.fake = null;
+    eq(sent.map((o) => o.url), ["https://api.eltonlabs.org/v1/embeddings", "https://api.eltonlabs.org/v1/embeddings", "https://api.example.com/v1/chat/completions"],
+      "индекс уходит в Elton AI, чат — туда же, куда раньше");
+    eq(sent.map((o) => o.headers.Authorization), ["Bearer ключ-элтон", "Bearer ключ-элтон", "Bearer ключ-чужой"], "каждому сервису свой ключ");
+    eq([JSON.parse(sent[0].body).model, sent[0].headers["x-endpoint"], sent[2].headers["x-endpoint"]], ["baai/bge-m3", "/v1/embeddings", undefined],
+      "модель и заголовок прокси — тоже от сервиса индекса");
+
+    // 3. одна модель под разными именами
+    ok(T.sameEmbedModel("baai/bge-m3", "BAAI/bge-m3") && T.sameEmbedModel("baai/bge-m3", "bge-m3:latest")
+      && T.sameEmbedModel("openai/text-embedding-3-small", "text-embedding-3-small"), "одна модель у разных сервисов — это одна модель");
+    ok(!T.sameEmbedModel("text-embedding-3-small", "text-embedding-3-large"), "разные — разные");
+
+    // 4. перенос настроек с 5.0.2
+    const mig = (x, has) => {
+      const s = S(x); s.embedModels = null;
+      T.migrateEmbed(s, has);
+      return [s.embedModels, s.embedMadeBy, T.embedTarget(s).model];
+    };
+    eq(mig({ provider: "openai", embedModel: "baai/bge-m3" }, false), [{}, "", "text-embedding-3-small"], "OpenAI без индекса: нерабочее старое имя заменено");
+    eq(mig({ provider: "local", embedModel: "baai/bge-m3" }, false), [{}, "", "bge-m3"], "Ollama без индекса: имя, которое она знает");
+    eq(mig({ provider: "openai", embedModel: "мой-embed" }, false), [{ openai: "мой-embed" }, "", "мой-embed"], "вписанное руками сохраняется");
+    eq(mig({ provider: "openai", embedModel: "baai/bge-m3" }, true), [{ openai: "baai/bge-m3" }, "baai/bge-m3", "baai/bge-m3"], "индекс есть — модель, которой он сделан, не меняется");
+    eq(mig({ provider: "obsimind", embedModel: "baai/bge-m3" }, true), [{}, "baai/bge-m3", "baai/bge-m3"], "Elton AI: всё как было");
+    const once = S({ provider: "openai", embedModel: "чужое", embedModels: { openai: "своё" } });
+    eq([T.migrateEmbed(once, true), once.embedModels.openai], [false, "своё"], "второй раз ничего не трогает");
+
+    // 5. есть ли в файле индекса хоть один вектор
+    const disk = (files, settings) => {
+      const p = Object.create(T.EltonAI.prototype);
+      p.settings = Object.assign({ embedIndexPath: "" }, settings);
+      p.manifest = { dir: "plug" };
+      p.app = { vault: { adapter: {
+        async exists(f) { return f in files; },
+        async stat(f) { return { size: files[f].size || files[f].length }; },
+        async read(f) { if (typeof files[f] !== "string") throw new Error("большой файл читать не должны"); return files[f]; },
+      } } };
+      return p.hasIndexOnDisk();
+    };
+    const idx = "plug/embeddings.json";
+    eq([await disk({}), await disk({ [idx]: "{}" }), await disk({ [idx]: JSON.stringify({ "a.md": { mtime: 1, skip: true } }) })],
+      [false, false, false], "нет файла, пустой и «одни пропуски» — индекса нет");
+    eq([await disk({ [idx]: JSON.stringify({ "a.md": { mtime: 1, title: "a", b: "AAAA" } }) }),
+      await disk({ [idx]: JSON.stringify({ "a.md": { embedding: [0.1, 0.2] } }) }),
+      await disk({ [idx + ".log"]: JSON.stringify({ k: "a.md", e: { mtime: 1, b: "AAAA" } }) + "\n" }),
+      await disk({ [idx]: { size: 5e6 } }), await disk({}, { embedIndexPath: "x.json" })],
+    [true, true, true, true, true], "вектор в файле, старый формат, журнал прерванного прохода, большой файл, чужой индекс — есть");
+
+    // 6. хранилище на шесть заметок и ИИ, который помнит, о чём его просили
+    const mk = (settings, size) => {
+      const ad = {
+        files: new Map(),
+        async exists(p) { return this.files.has(p); },
+        async read(p) { return this.files.get(p); },
+        async write(p, d) { this.files.set(p, d); },
+        async append(p, d) { this.files.set(p, (this.files.get(p) || "") + d); },
+        async remove(p) { this.files.delete(p); },
+        async rename(a, b) { this.files.set(b, this.files.get(a)); this.files.delete(a); },
+      };
+      const app = H.fakeApp();
+      app.vault.adapter = ad;
+      const files = Array.from({ length: 6 }, (_, i) => { const f = new H.TFile("n" + i + ".md"); f.stat = { mtime: 10 + i, size: 900 }; return f; });
+      app.vault.getMarkdownFiles = () => files;
+      app.vault.cachedRead = async (f) => "текст про смысл заметки ".repeat(20) + f.path;
+      const plugin = H.fakePlugin(app, S(Object.assign({ semanticSearch: true }, settings)));
+      const it = { plugin, ad, files, V: plugin.vault, size, refuse: "", models: [] };
+      const answer = (p) => { it.models.push(p ? p.model : "?"); if (it.refuse) throw new Error(it.refuse); return vec(it.size); };
+      plugin.ai = { embed: async (x, p) => answer(p), embedMany: async (xs, p) => xs.map(() => answer(p)) };
+      it.R = plugin.index = new T.IndexRunner(plugin);
+      it.sizes = async () => [...new Set(Object.values(await it.V.loadEmbeddings()).map((e) => T.VaultBridge.vectorOf(e).length))];
+      return it;
+    };
+
+    const A = mk({ provider: "obsimind" }, 64);
+    const as = A.plugin.settings;
+    eq((await A.R.run()).embedded, 6, "индекс построен");
+    eq([as.embedMadeBy, await A.V.indexIsStale()], ["baai/bge-m3", false], "записано, какой моделью");
+    as.embedProvider = "local";
+    ok(!(await A.V.indexIsStale()), "та же модель через Ollama — пересобирать не надо");
+
+    as.embedProvider = "openai";
+    ok(await A.V.indexIsStale(), "другая модель — индекс помечен как чужой");
+    A.models.length = 0;
+    eq([(await A.V.semanticSearch("вопрос")).length, A.models.length], [0, 0], "по нему не ищут и запросов не тратят");
+    A.files[0].stat.mtime = 999;
+    A.R.queue.add("n0.md");
+    await A.R.flush();
+    await A.R.catchUp();
+    eq(A.models.length, 0, "и сам он новыми числами не разбавляется");
+
+    A.refuse = "HTTP 404 — model: text-embedding-3-small";
+    const bad = await A.R.rebuild();
+    eq([bad.failed, bad.embedded, (await A.sizes())[0], as.embedMadeBy], [1, 0, 64, "baai/bge-m3"], "сервис отказал — старый индекс на месте");
+    const said = T.indexProblem(A.plugin, bad);
+    ok(said.includes("api.example.com") && said.includes("text-embedding-3-small") && said.includes("Чем считать индекс"), "отказ объяснён: кто, какой модели нет и где сменить", said);
+    A.refuse = ""; A.size = 32;
+    const good = await A.R.rebuild();
+    eq([good.embedded, await A.sizes(), as.embedMadeBy, await A.V.indexIsStale()], [6, [32], "text-embedding-3-small", false], "согласился — индекс сделан заново целиком");
+    ok(A.models.slice(-6).every((m) => m === "text-embedding-3-small"), "весь проход — одной моделью", A.models.slice(-6).join(","));
+
+    // 7. имя совпало, а числа другой длины — в индекс такое не попадает
+    A.size = 48; A.files[1].stat.mtime = 1000;
+    const mix = await A.R.run();
+    ok(mix.foreign && mix.failed && !mix.embedded, "проход остановлен", JSON.stringify(mix));
+    eq(await A.sizes(), [32], "в индексе по-прежнему одна модель");
+    ok(T.indexProblem(A.plugin, mix).includes("32") && T.indexProblem(A.plugin, mix).includes("48"), "и сказано почему");
+
+    const B = mk({ provider: "openai", embedIndexPath: "shared/idx.json" }, 48);
+    const lent = JSON.stringify({ "n0.md": { mtime: 10, title: "n0", embedding: vec(64) } });
+    B.ad.files.set("shared/idx.json", lent);
+    await B.R.run();
+    eq(Object.keys(JSON.parse(B.ad.files.get("shared/idx.json"))), ["n0.md"], "чужой файл другой моделью не портится");
+    ok(!B.plugin.settings.embedMadeBy, "и своим не объявляется");
+
+    // 8. проход, начатый с одной моделью, ею и заканчивается
+    const C = mk({ provider: "obsimind" }, 64);
+    const real = C.plugin.ai.embedMany;
+    C.plugin.ai.embedMany = async (xs, p) => { C.plugin.settings.embedProvider = "openai"; return real(xs, p); };
+    await C.R.run();
+    ok(C.models.length === 6 && C.models.every((m) => m === "baai/bge-m3"), "смена настройки посреди прохода не мешает модели", C.models.join(","));
+
+    // 9. «не берёт массивы» — это про один адрес
+    const two = new T.AIClient({ settings: S({}) });
+    let posts = 0;
+    two.post = async (path, body, o) => {
+      posts++;
+      if (Array.isArray(body.input) && o.profile.id === "local") throw new Error("HTTP 400");
+      return { status: 200, json: { data: [].concat(body.input).map((_, index) => ({ index, embedding: vec(4) })) } };
+    };
+    const at = (id) => T.embedTarget(S({ provider: id }));
+    await two.embedMany(["а", "б", "в"], at("local"));
+    posts = 0;
+    await two.embedMany(["а", "б", "в"], at("obsimind"));
+    eq(posts, 1, "другой сервис снова получает пачку одним запросом");
+    posts = 0;
+    await two.embedMany(["а", "б", "в"], at("local"));
+    eq(posts, 3, "а тому по-прежнему по одной");
+
+    // 10. прочие отказы и подписи сервисов
+    const empty = T.indexProblem({ settings: S({ provider: "obsimind" }) }, { failed: 5, embedded: 0, error: "HTTP 403 — Баланс пуст. Пожалуйста, пополните счет." });
+    ok(empty.includes("Elton AI") && empty.includes("Баланс пуст") && !empty.includes(".."), "пустой баланс назван своими словами", empty);
+    eq([T.serviceName(T.embedTarget(S({ provider: "openai" }))), T.serviceName({ id: "openai", base: "https://api.openai.com" }), T.serviceName({ id: "openai", base: "не адрес" })],
+      ["api.example.com", "OpenAI", "OpenAI"], "за «OpenAI» с чужим адресом показывается сам адрес");
+  }
+
+  describe("5.0.3: у чужого сервиса нет нашей быстрой модели");
+  {
+    const quick = T.FAST_MODELS.openai;
+    const talk = (address, refuse, extra) => {
+      const app = H.fakeApp({});
+      app.vault.getMarkdownFiles = () => [];
+      app.vault.getRoot = () => ({ children: [] });
+      const plugin = H.fakePlugin(app, Object.assign({}, T.DEFAULT_SETTINGS, {
+        provider: "openai", fastModel: "auto",
+        models: Object.assign({}, T.DEFAULT_SETTINGS.models, { openai: "своя-модель" }),
+        bases: Object.assign({}, T.DEFAULT_SETTINGS.bases, { openai: address }),
+      }, extra));
+      const asked = [];
+      plugin.ai = {
+        canStream: () => false, isConfigured: () => true, skillIndex: async () => [],
+        chat: async (m, o) => {
+          const model = (o && o.model) || "основная";
+          asked.push(model);
+          const why = refuse(model);
+          if (why) throw new Error(why);
+          return { content: "ответ" };
+        },
+      };
+      return async () => {
+        asked.length = 0;
+        let reply = "", error = "";
+        try { reply = await new T.Agent(plugin).run([], "что нового?", { onEvent: () => {}, confirm: async () => true, onSegment: null }); }
+        catch (e) { error = e.message; }
+        return { reply, error, asked: asked.slice() };
+      };
+    };
+    const only = (text) => (m) => (m === "основная" ? "" : text);
+
+    const a = talk("https://a.example/v1", only("HTTP 404 — model: " + quick));
+    eq(await a(), { reply: "ответ", error: "", asked: [quick, "основная"] }, "404 на быструю — отвечает основная");
+    eq((await a()).asked, ["основная"], "второй раз быструю уже не спрашивают");
+    const b = talk("https://b.example/v1", () => "");
+    eq((await b()).asked, [quick, "основная"], "у другого адреса она есть — там всё по-прежнему");
+
+    const c = talk("https://c.example/v1", only("HTTP 503 — No available channel for model " + quick));
+    eq([(await c()).reply, (await c()).asked], ["ответ", [quick, "основная"]], "временный отказ по имени: ответ есть, а в следующий раз её пробуют снова");
+
+    const d = await talk("https://d.example/v1", () => "HTTP 403 — Баланс пуст. Пожалуйста, пополните счет.")();
+    eq([d.error, d.asked], ["HTTP 403 — Баланс пуст. Пожалуйста, пополните счет.", [quick]], "пустой баланс — это не про модель, лишнего запроса нет");
+    const e = await talk("https://e.example/v1", () => "net::ERR_INTERNET_DISCONNECTED")();
+    eq([e.error, e.asked], ["net::ERR_INTERNET_DISCONNECTED", [quick]], "нет сети — тоже");
+    const f = await talk("https://f.example/v1", (m) => "HTTP 404 — model: " + m)();
+    eq([f.error, f.asked], ["HTTP 404 — model: основная", [quick, "основная"]], "нет и основной — названа она, её человек и выбирал");
+  }
+
   /* ── report ────────────────────────────────────────────── */
   console.log();
   for (const r of results) {

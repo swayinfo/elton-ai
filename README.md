@@ -43,7 +43,9 @@ note that says *"I have nothing left in the tank"*. The welcome has a step for i
 nobody has to go looking: one pass over your notes, a fraction of a cent each, then
 new and changed notes join the index by themselves. A vault of 10–20 thousand
 notes takes about a quarter of an hour instead of an evening, and an interrupted
-pass picks up where it stopped.
+pass picks up where it stopped. If the service you answer with has no embedding
+models, another one can make the index: Settings → Index → **What the index is made
+with**.
 
 **Your notes as a feed.** On the phone the first tab is your own vault, one note per
 screen — swipe up for the next, the way you scroll TikTok. Each note comes with its
@@ -111,6 +113,14 @@ The phone app ([app.eltonlabs.org](https://app.eltonlabs.org)) needs the Elton A
 the plugin and your own Telegram bot work with any of the above.
 
 ---
+
+## What's new in 5.0.3
+
+- **The index can be made by another service.** The assistant answers through one service, and Elton AI, OpenRouter or a model on your computer makes the index. Settings → Index → «What the index is made with».
+- **Your own embedding model.** The field for it is back, in the same place, and every service has its own default: `baai/bge-m3` for Elton AI and OpenRouter, `text-embedding-3-small` for OpenAI, `bge-m3` for Ollama. 5.0 used the first one everywhere, so with OpenAI or Ollama the index could not be built.
+- **Changing the model is safe.** The plugin says that the index was made with another one and offers to rebuild it; the old index is only thrown away once the new service has answered.
+- When nothing could be indexed, it says which service refused, why, and where to change it.
+- **Your own service no longer needs our quick model.** The plugin searches your notes with a small model it picks itself. If your service does not have it, the model you chose does the whole job; until now the answer ended in «HTTP 404».
 
 ## What's new in 5.0.2
 
@@ -207,13 +217,13 @@ There is also a weaker list, **"Left out of the index"**: those notes can still 
 
 ### Where requests go
 
-The plugin contacts the provider you chose in settings, and — only if you switched them on yourself — the bot and the connector. It carries no key of its own and no hidden addresses; this list is exhaustive.
+The plugin contacts the provider you chose in settings, the service that makes your index if you chose another one for it, and — only if you switched them on yourself — the bot and the connector. It carries no key of its own and no hidden addresses; this list is exhaustive.
 
 | Address | When it is used | What is sent |
 |---|---|---|
-| `api.eltonlabs.org` | the **Elton AI** provider | the request, the note fragments found for it, and the audio of what you said, for transcription |
-| `openrouter.ai` | the **OpenRouter** provider and web search | the same |
-| `api.openai.com` | the **OpenAI** provider | the same |
+| `api.eltonlabs.org` | the **Elton AI** provider, or an index made by it | the request, the note fragments found for it, and the audio of what you said, for transcription; for the index, the text of the notes |
+| `openrouter.ai` | the **OpenRouter** provider, an index made by it, and web search | the same |
+| `api.openai.com` | the **OpenAI** provider, or an index made by it | the same |
 | `localhost:11434` | a local model (Ollama / LM Studio) | nothing leaves the machine |
 | `api.telegram.org` | only if you connected a bot | your messages to the bot and the assistant's replies |
 | `media.giphy.com` | only the Telegram waiting animation, once | nothing — a picture is downloaded |
@@ -238,7 +248,7 @@ Elton AI is the author's own service, for people who would rather not set up an 
 
 Requests to a provider are seen by that provider, as with any API — that is true of OpenAI and OpenRouter as much as of Elton AI, which keeps no copies of your notes. If you would rather not rely on someone else's service at all, use your own key or a local model, and the author's service is never contacted.
 
-Your notes stay in your vault. Only the text needed to answer the question at hand is sent: the fragments found, the note on screen, and the context note.
+Your notes stay in your vault. Only the text needed to answer the question at hand is sent: the fragments found, the note on screen, and the context note. With search by meaning on, the text of each note that is neither private nor left out of the index also goes, once, to the service that makes the index: the one that answers, or another you choose under Settings → Index.
 
 Keys are stored in `data.json` inside the plugin's folder as plain text — that is how every Obsidian plugin works. Do not keep keys in a vault you share publicly.
 
@@ -363,7 +373,9 @@ MIT — see [LICENSE](LICENSE).
 искать настройку не нужно: один проход по заметкам, доли копейки за каждую, дальше
 новые и изменённые заметки попадают в индекс сами. Хранилище на 10–20 тысяч заметок
 индексируется примерно за четверть часа, а не за вечер, а прерванный проход
-продолжается с того же места.
+продолжается с того же места. Если у сервиса, который отвечает, нет моделей
+эмбеддингов, индекс может считать другой: «Настройки → Индекс → **Чем считать
+индекс**».
 
 **Заметки лентой.** На телефоне первая вкладка — ваше собственное хранилище, одна
 заметка на экран: свайп вверх — следующая, как в TikTok. Каждая — со своей картинкой;
@@ -429,6 +441,14 @@ MIT — see [LICENSE](LICENSE).
 плагин и ваш собственный Телеграм-бот работают с любым вариантом выше.
 
 ---
+
+## Что нового в 5.0.3
+
+- **Индекс может считать другой сервис.** Ассистент отвечает через один сервис, а индекс считает Elton AI, OpenRouter или модель на вашем компьютере. «Настройки → Индекс → Чем считать индекс».
+- **Своя модель эмбеддингов.** Поле для неё вернулось, оно там же, и у каждого сервиса своя модель по умолчанию: `baai/bge-m3` у Elton AI и OpenRouter, `text-embedding-3-small` у OpenAI, `bge-m3` у Ollama. В 5.0 у всех стояла первая, поэтому с OpenAI и Ollama индекс не строился.
+- **Менять модель безопасно.** Плагин скажет, что индекс сделан другой моделью, и предложит пересобрать; старый индекс удаляется, только когда новый сервис ответил.
+- Если не проиндексировалось ничего, видно, какой сервис отказал, почему и где его сменить.
+- **Своему сервису больше не нужна наша быстрая модель.** Искать по заметкам плагин поручает маленькой модели, которую выбирает сам. Если у вашего сервиса её нет, всё делает модель, выбранная вами; раньше ответ обрывался на «HTTP 404».
 
 ## Что нового в 5.0.2
 
@@ -525,13 +545,13 @@ MIT — see [LICENSE](LICENSE).
 
 ### Куда уходят запросы
 
-Плагин ходит к провайдеру, которого вы выбрали в настройках, и — только если вы сами их включили — к боту и к коннектору. Своего ключа в нём нет, скрытых адресов тоже: список исчерпывающий.
+Плагин ходит к провайдеру, которого вы выбрали в настройках, к сервису, который считает индекс, если для него вы выбрали другой, и — только если вы сами их включили — к боту и к коннектору. Своего ключа в нём нет, скрытых адресов тоже: список исчерпывающий.
 
 | Адрес | Когда используется | Что уходит |
 |---|---|---|
-| `api.eltonlabs.org` | провайдер **Elton AI** | текст запроса, найденные фрагменты заметок, аудио вашей реплики для распознавания |
-| `openrouter.ai` | провайдер **OpenRouter** и веб-поиск | то же самое |
-| `api.openai.com` | провайдер **OpenAI** | то же самое |
+| `api.eltonlabs.org` | провайдер **Elton AI** или индекс через него | текст запроса, найденные фрагменты заметок, аудио вашей реплики для распознавания; для индекса — текст заметок |
+| `openrouter.ai` | провайдер **OpenRouter**, индекс через него и веб-поиск | то же самое |
+| `api.openai.com` | провайдер **OpenAI** или индекс через него | то же самое |
 | `localhost:11434` | локальная модель (Ollama / LM Studio) | ничего не покидает компьютер |
 | `api.telegram.org` | только если вы подключили бота | ваши сообщения боту и ответы ассистента |
 | `media.giphy.com` | только гифка ожидания в Telegram, один раз | ничего — просто скачивается картинка |
@@ -554,7 +574,7 @@ Elton AI — собственный сервис автора для тех, к�
 
 **Ни телеметрии, ни самообновления.** Плагин ничего не собирает о вас, не считает статистику и не отправляет аналитику никуда. Он не докачивает ни код, ни зависимости, ни собственные обновления — новые версии приходят из каталога или из BRAT, как у любого плагина. Справки, упомянутые выше, — это текст для модели, а не код, и свои копии плагин несёт в себе; сервис их только дополняет.
 
-Заметки остаются в вашем хранилище. Провайдеру уходит только текст, нужный для ответа на конкретный вопрос: найденные фрагменты, открытая заметка и заметка с контекстом.
+Заметки остаются в вашем хранилище. Провайдеру уходит только текст, нужный для ответа на конкретный вопрос: найденные фрагменты, открытая заметка и заметка с контекстом. Если включён поиск по смыслу, текст каждой заметки, кроме личных и исключённых из индекса, один раз уходит ещё и в сервис, который считает индекс: тот же, что отвечает, или другой, выбранный в «Настройки → Индекс».
 
 Ключи хранятся в `data.json` внутри папки плагина открытым текстом — так устроены все плагины Obsidian. Не держите ключи в хранилище, которым делитесь публично.
 

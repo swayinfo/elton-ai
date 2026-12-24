@@ -493,7 +493,6 @@ const RU = {
   "{0} failed": "не получилось: {0}",
   "Nothing left to index": "Индексировать нечего",
   "{0} notes could not be indexed. The provider said: {1}": "{0} заметок не проиндексировались. Провайдер ответил: {1}",
-  "Nothing could be indexed — every request was refused. The provider said: {0}. Check the embedding model and your key on the Connection tab.": "Не проиндексировалось ничего — провайдер отклонил все запросы. Ответ: {0}. Проверьте модель эмбеддингов и ключ на вкладке «Подключение».",
   "The index could not be saved: {0}": "Не удалось сохранить индекс: {0}",
   "Indexing… {0}/{1}": "Индексирую… {0}/{1}",
   "Stop": "Остановить",
@@ -503,8 +502,8 @@ const RU = {
   "Web access": "Доступ в интернет",
   "Let the assistant look things up online — news, facts, anything outside your vault. Answers are still grounded in your notes first; the web is a second source it can reach when the notes don't have it.":
     "Разрешить ассистенту искать в сети — новости, факты, всё, чего нет в хранилище. Ответы по-прежнему опираются сначала на ваши заметки; интернет — второй источник, к которому он может обратиться, когда в заметках ответа нет.",
-  "Only Elton AI and OpenRouter can search the web. Switch to one of them on the Connection tab to turn this on.":
-    "В сеть умеют ходить только Elton AI и OpenRouter. Переключитесь на один из них во вкладке «Подключение», чтобы включить это.",
+  "Only Elton AI and OpenRouter can search the web. Switch to one of them on the AI tab to turn this on.":
+    "В сеть умеют ходить только Elton AI и OpenRouter. Переключитесь на один из них на вкладке «ИИ», чтобы включить это.",
   "How many results": "Сколько результатов",
   "More results mean a fuller answer and a slightly higher cost per search.":
     "Больше результатов — полнее ответ и чуть выше цена одного поиска.",
@@ -715,8 +714,8 @@ const RU = {
 
   // ── about ──
   "Version {0}": "Версия {0}",
-  "Your notes stay in your vault. Only the text needed to answer a question is sent to the provider you chose — and with a local model, nothing leaves your machine at all.":
-    "Заметки остаются в вашем хранилище. Провайдеру уходит только текст, нужный для ответа на вопрос, — а с локальной моделью не уходит вообще ничего.",
+  "Your notes stay in your vault. Only the text needed to answer a question is sent to the provider you chose, and the index is made by the service chosen on the Index tab. With local models, nothing leaves your machine at all.":
+    "Заметки остаются в вашем хранилище. Провайдеру уходит только текст, нужный для ответа на вопрос, а индекс считает сервис, выбранный на вкладке «Индекс». С локальными моделями не уходит вообще ничего.",
   "Show the setup guide again": "Показать пошаговую настройку заново",
 
   // ── the note on screen, dictation ──
@@ -881,10 +880,10 @@ const RU = {
   "What indexing does, in plain words": "Что такое индексация, простыми словами",
   "Word search only finds notes containing the words you typed. Ask about «burnout» and a note that says «I have nothing left in the tank» will not come up, though it is exactly what you meant.":
     "Поиск по словам находит только те заметки, где встречаются написанные вами слова. Спросите про «усталость» — заметка со словами «сил нет совсем» не найдётся, хотя это ровно про то же.",
-  "Indexing fixes that. Each note is sent once to your provider, which returns a long list of numbers describing what the note is about — its meaning, expressed as coordinates. That list is kept in a file inside your vault. When you ask something, your question is turned into the same kind of numbers and compared against them, so notes about the same thing come up whatever words they use.":
-    "Индексация это чинит. Каждая заметка один раз уезжает к провайдеру, а обратно приходит длинный список чисел, описывающий, о чём она, — смысл, записанный координатами. Этот список лежит файлом в вашем хранилище. Когда вы о чём-то спрашиваете, вопрос превращается в такие же числа и сравнивается с ними — поэтому заметки про одно и то же находятся, какими бы словами они ни были написаны.",
-  "Two things to know: the pass costs tokens, roughly a small fraction of a cent per note, and it happens once per note — only notes you change afterwards are done again. And the text of every note that gets indexed is sent to your provider, which is why private folders are excluded from it and why you can leave more folders out below.":
-    "Два важных момента. Проход стоит токенов — доли цента за заметку, и делается он один раз на заметку: заново уезжают только те, которые вы потом изменили. И текст каждой попавшей в индекс заметки уходит провайдеру — именно поэтому личные папки в индекс не берутся, а ниже можно исключить и другие.",
+  "Indexing fixes that. Each note is sent once to the service that makes the index, and it returns a long list of numbers describing what the note is about — its meaning, expressed as coordinates. That list is kept in a file inside your vault. When you ask something, your question is turned into the same kind of numbers and compared against them, so notes about the same thing come up whatever words they use.":
+    "Индексация это чинит. Каждая заметка один раз уезжает в сервис, который считает индекс, а обратно приходит длинный список чисел, описывающий, о чём она, — смысл, записанный координатами. Этот список лежит файлом в вашем хранилище. Когда вы о чём-то спрашиваете, вопрос превращается в такие же числа и сравнивается с ними — поэтому заметки про одно и то же находятся, какими бы словами они ни были написаны.",
+  "Two things to know: the pass costs tokens, roughly a small fraction of a cent per note, and it happens once per note — only notes you change afterwards are done again. And the text of every note that gets indexed is sent to that service, which is why private folders are excluded from it and why you can leave more folders out below.":
+    "Два важных момента. Проход стоит токенов — доли цента за заметку, и делается он один раз на заметку: заново уезжают только те, которые вы потом изменили. И текст каждой попавшей в индекс заметки уходит в этот сервис — именно поэтому личные папки в индекс не берутся, а ниже можно исключить и другие.",
   "In your notes": "В ваших заметках",
   "Outside your notes": "За пределами заметок",
   "Also search by meaning": "Искать ещё и по смыслу",
@@ -1148,14 +1147,17 @@ function t(s, ...args) {
 const PROVIDERS = {
   // fixedBase: the address is part of the service, not a user setting, so it
   // is never shown in the settings UI.
-  obsimind:   { label: "Elton AI", needsKey: true,  base: "https://api.eltonlabs.org", model: "anthropic/claude-sonnet-5.5", proxyHeader: true, fixedBase: true },
-  openrouter: { label: "OpenRouter",  needsKey: true,  base: "https://openrouter.ai/api/v1", model: "anthropic/claude-sonnet-5.5" },
+  // embed: the model this service makes the index with, unless another one is
+  // typed in. One name for all of them did not work: OpenAI and Ollama have
+  // never heard of «baai/bge-m3».
+  obsimind:   { label: "Elton AI", needsKey: true,  base: "https://api.eltonlabs.org", model: "anthropic/claude-sonnet-5.5", embed: "baai/bge-m3", proxyHeader: true, fixedBase: true },
+  openrouter: { label: "OpenRouter",  needsKey: true,  base: "https://openrouter.ai/api/v1", model: "anthropic/claude-sonnet-5.5", embed: "baai/bge-m3" },
   // qwen2.5:3b rather than a reasoning model like qwen3: on a laptop GPU the
   // thinking pass costs 15-20s per turn before a word is spoken, which is
   // fatal for a voice assistant. This one answers and calls tools in under a
   // second on the same hardware.
-  local:      { label: "Local model (Ollama / LM Studio)", needsKey: false, base: "http://localhost:11434/v1", model: "qwen2.5:3b" },
-  openai:     { label: "OpenAI",      needsKey: true,  base: "https://api.openai.com/v1", model: "gpt-4.1-mini" },
+  local:      { label: "Local model (Ollama / LM Studio)", needsKey: false, base: "http://localhost:11434/v1", model: "qwen2.5:3b", embed: "bge-m3" },
+  openai:     { label: "OpenAI",      needsKey: true,  base: "https://api.openai.com/v1", model: "gpt-4.1-mini", embed: "text-embedding-3-small" },
 };
 
 /* ── model catalogue ───────────────────────────────────────────
@@ -1290,6 +1292,50 @@ function migrateModels(s) {
 /** Does this provider have a list worth showing instead of a text box? */
 function modelChoices(providerId) {
   return MODEL_CATALOG[providerId] || [];
+}
+
+/* ── the index: who makes it, and with what ────────────────────
+ * Answering and indexing are two different jobs, and plenty of
+ * services that answer well have no embedding model at all. So the
+ * index can be sent to another one, with a model name of its own.
+ * ────────────────────────────────────────────────────────────── */
+function embedTarget(s) {
+  const id = PROVIDERS[s.embedProvider] ? s.embedProvider : s.provider;
+  const own = String((s.embedModels && s.embedModels[id]) || "").trim();
+  return { id, key: String(s.keys[id] || "").trim(), base: s.bases[id] || PROVIDERS[id].base, model: own || PROVIDERS[id].embed };
+}
+
+/** «baai/bge-m3», «BAAI/bge-m3» and Ollama's «bge-m3:latest» are one model. */
+function sameEmbedModel(a, b) {
+  const bare = (x) => String(x || "").trim().toLowerCase().split("/").pop().replace(/:(latest|free)$/, "");
+  return bare(a) === bare(b);
+}
+
+/** What to call a service on screen: behind «OpenAI» there may be any address. */
+function serviceName(p) {
+  const std = PROVIDERS[p.id];
+  const bare = (u) => String(u || "").trim().replace(/\/+$/, "").replace(/\/v\d+$/, "");
+  if (p.id === "openai" && bare(p.base) !== bare(std.base)) {
+    try { return new URL(p.base).host || t(std.label); } catch { /* not an address yet */ }
+  }
+  return t(std.label);
+}
+
+/**
+ * 5.0.3: one embedding model for every service became one per service.
+ *
+ * 5.0 dropped the field and left everybody with «baai/bge-m3». A name typed by
+ * hand is kept, and so is the one an existing index was made with: it evidently
+ * works there. Everyone else gets the model their service has.
+ */
+function migrateEmbed(s, hasIndex) {
+  if (s.embedModels) return false;
+  s.embedModels = {};
+  const old = String(s.embedModel || "").trim();
+  const std = PROVIDERS[s.provider].embed;
+  if (old && old !== std && (hasIndex || !sameEmbedModel(old, "baai/bge-m3"))) s.embedModels[s.provider] = old;
+  if (hasIndex) s.embedMadeBy = old || std;
+  return true;
 }
 
 /** Can we ask this provider what it offers? The proxy answers 405. */
@@ -1453,7 +1499,10 @@ const DEFAULT_SETTINGS = {
   // Работает только вместе со смысловым поиском — без него индекса нет.
   indexRemind: true,
   indexRemindAt: 0,
-  embedModel: "baai/bge-m3",
+  // Who makes the index. Empty is whoever is chosen on the AI tab; see embedTarget.
+  embedProvider: "",
+  embedModels: null,        // { service: model } — only what was typed by hand
+  embedMadeBy: "",          // the model the index on disk was made with
   // Point at an index another tool already built instead of paying to
   // rebuild one. Empty means the plugin keeps its own inside its folder.
   embedIndexPath: "",

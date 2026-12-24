@@ -126,6 +126,7 @@ const EXPOSED = [
   "packVector", "unpackVector", "IndexRunner",
   "isNewerVersion", "UpdateChecker", "guideChapters", "setLang",
   "conversationToNote", "noteToConversation", "messageCount", "ConversationStore",
+  "embedTarget", "sameEmbedModel", "serviceName", "migrateEmbed", "indexProblem",
   "migrateModels", "RETIRED_MODELS", "MEDIA_MODEL", "modelChoices",
   "VaultMcpServer", "CliAgent", "makeAgent", "engineOf", "readClaudeLine", "readCodexLine",
   "claudeArgs", "codexArgs", "engineErrorText", "transcriptFor", "chooseEngine", "mcpTools",
@@ -235,7 +236,7 @@ function fakeApp({ tabs = [], webviewer = true } = {}) {
 function fakePlugin(app, settings) {
   const T = load();
   const s = Object.assign({}, T.DEFAULT_SETTINGS, settings || {});
-  const plugin = { app, settings: s, manifest: { id: "elton-ai", dir: "." }, lastNote: null };
+  const plugin = { app, settings: s, manifest: { id: "elton-ai", dir: "." }, lastNote: null, saveSettings: async () => {} };
   plugin.vault = new T.VaultBridge(plugin);
   return plugin;
 }

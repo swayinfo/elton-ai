@@ -14,7 +14,7 @@
 
 /* The release whose news the What's new window tells. Fixes on top of it
    (4.1.1 and the like) bring the same story to whoever has not seen it yet. */
-const WHATS_NEW = "5.0.2";
+const WHATS_NEW = "5.0.3";
 
 /* Complaints, ideas and "it does not work" — one Telegram bot, the same
    way Book Reader does it. No GitHub account, no form. */
@@ -375,7 +375,7 @@ class OnboardingModal extends Modal {
       }
       const r = R.last;
       if (r && r.failed && !r.embedded) {
-        note.setText(t("Nothing could be indexed — every request was refused. The provider said: {0}. Check the embedding model and your key on the Connection tab.", r.error));
+        note.setText(indexProblem(this.plugin, r));
       }
       return true;
     };
@@ -569,6 +569,12 @@ class WhatsNewModal extends Modal {
     };
     // The newest first. Each step back shows only what that person has not
     // seen yet; opened by hand (no `prev`), it shows the whole of 5.0.
+    item("brain", t("The index can be made by another service"),
+      t("The assistant answers through one service, and another makes the index: Elton AI, OpenRouter or a model on your computer. Settings → Index → «What the index is made with»."));
+    item("pencil", t("Your own embedding model"),
+      t("The field for it is back, in the same place. After a change the plugin offers to rebuild the index."));
+    if (this.prev === "5.0.2") return this.buttons(c);
+    list.createDiv({ cls: "oa-wn-sub", text: t("Also in 5.0.2") });
     item("share-2", t("Share a screenshot from Android"),
       t("In any app tap Share → Elton AI: the picture opens in a new chat, ready to ask about or save."));
     item("filter", t("A feed of only what you want"),

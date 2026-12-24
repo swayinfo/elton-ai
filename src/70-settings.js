@@ -228,8 +228,11 @@ class AssistantSettingTab extends PluginSettingTab {
     const ix = row("brain", t("Search by meaning"), s.semanticSearch ? t("On · counting…") : t("Off — only by words"),
       s.semanticSearch ? true : null, t("Open"), "index");
     if (s.semanticSearch) {
-      Promise.all([this.plugin.vault.indexSize(), this.plugin.vault.pendingCount()]).then(([n, w]) => {
-        ix.setText(w ? t("{0} in the index · {1} waiting", n, w) : t("{0} in the index · up to date", n));
+      const V = this.plugin.vault;
+      Promise.all([V.indexSize(), V.pendingCount(), V.indexIsStale()]).then(([n, w, stale]) => {
+        ix.setText(stale ? t("Made with another model — rebuild it")
+          : w ? t("{0} in the index · {1} waiting", n, w) : t("{0} in the index · up to date", n));
+        if (stale) ix.closest(".oa-st").className = "oa-st is-warn";
       }).catch(() => ix.setText(t("On")));
     }
     const tg = s.telegram || {};
@@ -305,7 +308,7 @@ class AssistantSettingTab extends PluginSettingTab {
 
     const foot = c.createDiv({ cls: "oa-set-foot" });
     foot.createDiv({ cls: "oa-set-foot-title", text: `Elton AI ${this.plugin.manifest.version}` });
-    foot.createDiv({ text: t("Your notes stay in your vault. Only the text needed to answer a question is sent to the provider you chose — and with a local model, nothing leaves your machine at all.") });
+    foot.createDiv({ text: t("Your notes stay in your vault. Only the text needed to answer a question is sent to the provider you chose, and the index is made by the service chosen on the Index tab. With local models, nothing leaves your machine at all.") });
     const by = foot.createDiv({ cls: "oa-onb-card-by" });
     by.appendText(t("Made by Elton") + " · ");
     const a = by.createEl("a", { text: siteLabel(), href: siteUrl() });
@@ -1117,7 +1120,7 @@ class AssistantSettingTab extends PluginSettingTab {
     // for the others the switch would be a promise the transport can't keep.
     const webCapable = s.provider === "obsimind" || s.provider === "openrouter";
     if (!webCapable) {
-      c.createDiv({ cls: "oa-note", text: t("Only Elton AI and OpenRouter can search the web. Switch to one of them on the Connection tab to turn this on.") });
+      c.createDiv({ cls: "oa-note", text: t("Only Elton AI and OpenRouter can search the web. Switch to one of them on the AI tab to turn this on.") });
       return;
     }
     new Setting(c)

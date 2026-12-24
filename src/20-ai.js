@@ -357,23 +357,29 @@ class AIClient {
    * an array as `input`; a local one that only takes a single string is found
    * out once and then fed one text at a time.
    * Vectors come back in input order, by their `index` and not by position.
+   *
+   * `p` is the service that makes the index (embedTarget), not necessarily the
+   * one that answers. A whole pass is given the same one, so changing the
+   * setting halfway through cannot mix two models in one index.
    */
-  async embedMany(texts) {
+  async embedMany(texts, p = embedTarget(this.s)) {
     const list = texts.map((x) => String(x || "").slice(0, 12000));
-    const one = async () => { const out = []; for (const x of list) out.push(await this.embed(x)); return out; };
-    if (list.length < 2 || this._noBatch) return one();
+    const one = async () => { const out = []; for (const x of list) out.push(await this.embed(x, p)); return out; };
+    // Taking arrays or not is a fact about one address, not about all of them.
+    const where = [p.id, p.base, p.model].join(" ");
+    if (list.length < 2 || this._noBatch === where) return one();
     let res;
     try {
-      res = await this.post("/v1/embeddings", { model: this.s.embedModel, input: list }, { profile: this.profile() });
+      res = await this.post("/v1/embeddings", { model: p.model, input: list }, { profile: p });
       if (res.status && (res.status < 200 || res.status >= 300)) throw new Error(`HTTP ${res.status}`);
     } catch (e) {
       // If even one text fails, the provider is down or the key is wrong, and
       // that error is the one worth reporting. If one text works, it simply
       // does not take arrays.
-      const first = await this.embed(list[0]);
-      this._noBatch = true;
+      const first = await this.embed(list[0], p);
+      this._noBatch = where;
       const out = [first];
-      for (const x of list.slice(1)) out.push(await this.embed(x));
+      for (const x of list.slice(1)) out.push(await this.embed(x, p));
       return out;
     }
     const data = (res.json && res.json.data) || [];
@@ -384,10 +390,9 @@ class AIClient {
     return out;
   }
 
-  async embed(text) {
-    const p = this.profile();
+  async embed(text, p = embedTarget(this.s)) {
     const res = await this.post("/v1/embeddings", {
-      model: this.s.embedModel,
+      model: p.model,
       input: String(text || "").slice(0, 12000),
     }, { profile: p });
     const v = res.json && res.json.data && res.json.data[0] && res.json.data[0].embedding;

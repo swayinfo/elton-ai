@@ -1,6 +1,6 @@
 {
   "name": "elton-ai",
-  "version": "5.0.2",
+  "version": "5.0.3",
   "description": "Voice and text assistant for your Obsidian vault.",
   "main": "main.js",
   "private": true,

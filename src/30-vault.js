@@ -362,6 +362,24 @@ class VaultBridge {
   /** An index this plugin did not create is never written to. */
   get indexIsBorrowed() { return !!this.s.embedIndexPath; }
 
+  /**
+   * Made with one model while another is chosen now.
+   *
+   * Two models put the same note in two different places, so such an index
+   * finds nothing sensible: it is not searched and not added to until it is
+   * rebuilt — or the old model is chosen again, which costs nothing.
+   * A borrowed file does not say who made it; its vectors are measured instead.
+   */
+  staleIndex(cache) {
+    if (this.indexIsBorrowed || !this.s.embedMadeBy) return false;
+    if (sameEmbedModel(this.s.embedMadeBy, embedTarget(this.s).model)) return false;
+    return Object.values(cache || {}).some((e) => VaultBridge.hasVector(e));
+  }
+
+  async indexIsStale() {
+    try { return this.staleIndex(await this.loadEmbeddings()); } catch { return false; }
+  }
+
   /** Notes that have no vector yet, or whose vector is older than the file. */
   /**
    * Folders left out of the index.
@@ -433,6 +451,27 @@ class VaultBridge {
     const todo = this.pendingEmbeddings(cache, only);
     const tally = { done: 0, total: todo.length, embedded: 0, skipped: 0, failed: 0, error: "", stopped: false };
 
+    // One service and one model for the whole pass, whatever is chosen meanwhile.
+    const target = embedTarget(this.s);
+    const known = Object.values(cache).find((e) => VaultBridge.hasVector(e));
+    const dim = known ? VaultBridge.vectorOf(known).length : 0;
+    // Written down before the first request, not after the last: a pass cut
+    // short must not leave its vectors under the name of the previous model.
+    if (!borrowed && !known && todo.length && this.s.embedMadeBy !== target.model) {
+      this.s.embedMadeBy = target.model;
+      await this.plugin.saveSettings();
+    }
+    /* Vectors of another length mean another model. In our own file they would
+       be compared as if they meant the same; in a borrowed one they would break
+       the search of the script it belongs to. */
+    const foreign = (v) => {
+      if (!dim || v.length === dim) return false;
+      tally.stopped = true;
+      tally.foreign = true;
+      tally.error = t("The index was made with another model: {0} numbers per note in it, {1} from the one chosen now. Rebuild the index or choose the old model again.", dim, v.length);
+      return true;
+    };
+
     /* Sixteen notes to a request, three requests at a time. One note per
        request, one after another, was twenty thousand round trips for a big
        vault — an evening, with the window looking frozen the whole time. */
@@ -495,16 +534,20 @@ class VaultBridge {
         const batch = await take();
         if (!batch.length) { if (next >= todo.length) break; continue; }
         let vectors = null;
-        try { vectors = await this.plugin.ai.embedMany(batch.map((x) => x.text)); }
+        try { vectors = await this.plugin.ai.embedMany(batch.map((x) => x.text), target); }
         catch { vectors = null; }
         if (vectors) {
-          batch.forEach((x, k) => keep(x, vectors[k]));
-          streak = 0;
+          if (foreign(vectors[0])) tally.failed += batch.length;
+          else { batch.forEach((x, k) => keep(x, vectors[k])); streak = 0; }
         } else {
           // One by one, so that one bad note does not sink fifteen good ones.
           for (const x of batch) {
-            try { keep(x, await this.plugin.ai.embed(x.text)); streak = 0; }
-            catch (e) {
+            try {
+              const v = await this.plugin.ai.embed(x.text, target);
+              if (foreign(v)) { tally.failed++; break; }
+              keep(x, v);
+              streak = 0;
+            } catch (e) {
               tally.failed++;
               streak++;
               if (!tally.error) tally.error = e.message;
@@ -564,8 +607,10 @@ class VaultBridge {
     return { notes: todo.length, tokens: Math.round(chars / 3.5), minutes };
   }
 
-  async semanticSearch(query, limit = 8) {
+  /** `loud`: say why the question itself was refused, for whoever is testing it. */
+  async semanticSearch(query, limit = 8, { loud = false } = {}) {
     const cache = await this.loadEmbeddings();
+    if (this.staleIndex(cache)) return [];
     const entries = [];
     for (const [path, e] of Object.entries(cache)) {
       const v = VaultBridge.vectorOf(e);
@@ -575,7 +620,7 @@ class VaultBridge {
     }
     if (!entries.length) return [];
     let qv;
-    try { qv = await this.plugin.ai.embed(query); } catch { return []; }
+    try { qv = await this.plugin.ai.embed(query); } catch (e) { if (loud) throw e; return []; }
     // Vectors from another tool may come from a different model. Comparing
     // across dimensions is meaningless, so say so instead of ranking noise.
     const dim = entries[0].v.length;
@@ -1554,6 +1599,35 @@ class IndexRunner {
 
   stop() { if (this.running) this.stopFlag = true; }
 
+  /**
+   * Throw the index away and make it again.
+   *
+   * One request goes first. If the service refuses it — a wrong model, a key
+   * that does not fit — the index someone has paid for stays where it is.
+   */
+  async rebuild() {
+    if (this.running || this.trying) return null;
+    const failed = (e, more) => {
+      this.last = Object.assign({ done: 0, total: 0, embedded: 0, skipped: 0, failed: 1, error: e.message, stopped: true }, more);
+      this.emit();
+      return this.last;
+    };
+    this.trying = true;
+    try { await this.plugin.ai.embed("test"); }
+    catch (e) { return failed(e); }
+    finally { this.trying = false; }
+    const V = this.plugin.vault;
+    try {
+      V._emb = {};
+      V._embFrom = V.cachePath();
+      await V.saveEmbeddings();
+    } catch (e) {
+      V._emb = null;            // what is on the disk is still the old one
+      return failed(e, { saveError: true });
+    }
+    return this.run();
+  }
+
   async run({ only = null, quiet = false, compact } = {}) {
     if (this.running) return null;
     this.running = true;
@@ -1602,7 +1676,7 @@ class IndexRunner {
     if (!this.queue.size || !this.auto) { this.queue.clear(); return; }
     if (this.running) { this.timer = window.setTimeout(() => this.flush().catch(() => {}), 60000); return; }
     const cache = await this.plugin.vault.loadEmbeddings();
-    if (!Object.keys(cache).length) { this.queue.clear(); return; }
+    if (!Object.keys(cache).length || this.plugin.vault.staleIndex(cache)) { this.queue.clear(); return; }
     // A sync dropping thousands of notes at once is not "the note I just
     // edited"; that is a job for the button, where the cost is shown.
     if (this.queue.size > 300) { this.queue.clear(); return; }
@@ -1616,7 +1690,7 @@ class IndexRunner {
     if (!this.auto || this.running) return;
     const V = this.plugin.vault;
     const cache = await V.loadEmbeddings();
-    if (!Object.keys(cache).length) return;
+    if (!Object.keys(cache).length || V.staleIndex(cache)) return;
     const pending = V.pendingEmbeddings(cache).length;
     if (pending && pending <= 300) await this.run({ quiet: true, compact: false });
   }

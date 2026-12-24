@@ -56,6 +56,8 @@ function indexScreen(c, plugin, redraw) {
   const btn = row.createEl("button", { cls: "mod-cta" });
   const problem = card.createDiv({ cls: "oa-index-problem is-hidden" });
   const showProblem = (text) => { problem.setText(text || ""); problem.toggleClass("is-hidden", !text); };
+  const maker = ixMaker(root, plugin, redraw, () => paint());
+  let shownFor = null;        // the refusal the fold has already opened for
 
   const paint = async () => {
     if (!card.isConnected) return false;
@@ -71,31 +73,48 @@ function indexScreen(c, plugin, redraw) {
     }
     const n = await V.indexSize();
     const est = await V.indexEstimate();
+    const stale = await V.indexIsStale();
     if (!card.isConnected) return false;
     inIdx.setText(String(n));
     waiting.setText(String(est.notes));
-    time.setText(est.notes ? t("~{0} min", est.minutes) : "—");
+    time.setText(est.notes && !stale ? t("~{0} min", est.minutes) : "—");
     fill.setCssProps({ width: (n + est.notes ? Math.round(100 * n / (n + est.notes)) : 100) + "%" });
-    line.setText(!est.notes ? t("Everything in your vault is in it.")
-      : n ? t("{0} waiting: notes written or changed since the last pass.", est.notes)
-        : t("{0} notes · about {1} min. Done once; after that only the notes you change.", est.notes, est.minutes));
-    btn.setText(est.notes ? (n ? t("Index {0} new notes", est.notes) : t("Index now")) : t("Everything is indexed"));
-    btn.disabled = !est.notes;
+    line.setText(stale ? t("This index was made with {0}, and now {1} is chosen. Until it is rebuilt, notes are found only by words.", s.embedMadeBy, embedTarget(s).model)
+      : !est.notes ? t("Everything in your vault is in it.")
+        : n ? t("{0} waiting: notes written or changed since the last pass.", est.notes)
+          : t("{0} notes · about {1} min. Done once; after that only the notes you change.", est.notes, est.minutes));
+    btn.setText(stale ? t("Rebuild the index")
+      : est.notes ? (n ? t("Index {0} new notes", est.notes) : t("Index now")) : t("Everything is indexed"));
+    btn.disabled = !est.notes && !stale;
     const r = R.last;
     if (r && r.saveError) showProblem(t("The index could not be saved: {0}", r.error));
     else if (r && r.failed) {
       showProblem(r.embedded
         ? t("{0} notes could not be indexed. The provider said: {1}", r.failed, r.error)
-        : t("Nothing could be indexed — every request was refused. The provider said: {0}. Check the embedding model and your key on the Connection tab.", r.error));
+        : indexProblem(plugin, r));
+      // Whoever has just been refused gets the way out opened in front of them.
+      if (!r.embedded && shownFor !== r) { shownFor = r; maker.open = true; }
     } else showProblem("");
     return true;
   };
   paint();
   const off = R.on(() => { paint().then((alive) => { if (!alive) off(); }); });
-  btn.onclick = () => {
+  btn.onclick = async () => {
     if (R.running) { R.stop(); return; }
+    const p = embedTarget(s);
+    if (PROVIDERS[p.id].needsKey && !p.key) {
+      maker.open = true;
+      showProblem(t("{0} needs a key. Paste it below, under «What the index is made with».", serviceName(p)));
+      return;
+    }
     showProblem("");
-    R.run();
+    // Asked at the click rather than read off the label: the model may have
+    // been changed a moment ago, in the field the click came from.
+    if (await V.indexIsStale()) {
+      btn.disabled = true;
+      btn.setText(t("Checking…"));
+      await R.rebuild();
+    } else R.run();
   };
 
   /* ── try it: the quickest proof it works ────────────────── */
@@ -112,11 +131,16 @@ function indexScreen(c, plugin, redraw) {
     go.disabled = true;
     out.createDiv({ cls: "oa-hint", text: t("Searching…") });
     let res = [];
-    try { res = await V.semanticSearch(query, 6); } catch { res = []; }
+    let why = "";
+    if (await V.indexIsStale()) why = t("The index was made with another model. Rebuild it with the button above.");
+    else {
+      try { res = await V.semanticSearch(query, 6, { loud: true }); }
+      catch (e) { why = t("{0} said: {1}", serviceName(embedTarget(s)), e.message); }
+    }
     go.disabled = false;
     out.empty();
     if (!res.length) {
-      out.createDiv({ cls: "oa-hint", text: (await V.indexSize())
+      out.createDiv({ cls: "oa-hint", text: why ? why : (await V.indexSize())
         ? t("Nothing came back. If you changed the embedding model, the index was made by another one — rebuild it below.")
         : t("The index is empty — index your notes first.") });
       return;
@@ -195,18 +219,113 @@ function indexScreen(c, plugin, redraw) {
         b.setButtonText(t("Press again to rebuild")).setWarning();
         return;
       }
-      b.setDisabled(true);
-      try {
-        V._emb = {};
-        V._embFrom = V.cachePath();
-        await V.saveEmbeddings();
-        R.run();
-      } catch (e) {
-        new Notice(t("The index could not be saved: {0}", e.message));
+      b.setDisabled(true).setButtonText(t("Indexing…"));
+      const r = await R.rebuild();
+      // The card that explains a refusal is at the top of the page, out of
+      // sight from down here.
+      if (r && r.failed && !r.embedded) {
+        new Notice(r.saveError ? t("The index could not be saved: {0}", r.error) : indexProblem(plugin, r), 10000);
       }
-      redraw();
+      armed = false;
+      b.buttonEl.removeClass("mod-warning");
+      b.setDisabled(false).setButtonText(t("Rebuild"));
     }));
   }
+}
+
+/** Where a key of our own service comes from. */
+const KEY_BOT_URL = "https://t.me/elton_ai_obsidian_bot";
+
+/**
+ * Who makes the index, and with what: one line that says it, opening into the
+ * service, its key and the model. For most people the answer is «whoever
+ * answers», so it stays folded — and opens by itself when that service has no
+ * key or has just refused.
+ */
+function ixMaker(root, plugin, redraw, paint) {
+  const s = plugin.settings;
+  const now = embedTarget(s);
+  const p = PROVIDERS[now.id];
+  // Chosen here and not on the AI tab, so its key and address are nowhere else.
+  const apart = now.id !== s.provider;
+  const box = root.createEl("details", { cls: "oa-ix-fold oa-ix-maker" });
+  box.open = !!plugin._ixMakerOpen || (p.needsKey && !now.key);
+  box.addEventListener("toggle", () => { plugin._ixMakerOpen = box.open; });
+  const head = box.createEl("summary", { text: t("What the index is made with") });
+  const what = head.createSpan({ cls: "oa-ix-maker-now" });
+  const say = () => { const x = embedTarget(s); what.setText(`${serviceName(x)} · ${x.model}`); };
+  say();
+
+  /* A pass under way would finish with the old model, and what the old service
+     answered says nothing about the new one. */
+  const save = async () => {
+    plugin.index.stop();
+    plugin.index.last = null;
+    await plugin.saveSettings();
+  };
+  /* Leaving a field repaints the card and nothing else: rebuilding the whole
+     screen here would swallow the click on «Index now» that caused it. */
+  let getKey = null;
+  const left = () => { say(); paint(); if (getKey) getKey.toggle(!s.keys[now.id]); };
+
+  new Setting(box)
+    .setName(t("Service"))
+    .setDesc(t("The text of your notes goes here when they are indexed. The assistant may answer through another one."))
+    .addDropdown((d) => {
+      const name = (id) => serviceName({ id, base: s.bases[id] || PROVIDERS[id].base });
+      d.addOption("", t("As on the AI tab: {0}", name(s.provider)));
+      Object.keys(PROVIDERS).filter((id) => id !== s.provider).forEach((id) => d.addOption(id, name(id)));
+      d.setValue(apart ? now.id : "").onChange(async (v) => { s.embedProvider = v; await save(); redraw(); });
+    });
+
+  if (p.needsKey && (apart || !now.key)) {
+    const row = new Setting(box).setName(t("API key"));
+    if (now.id === "obsimind") row.setDesc(t("The bot @elton_ai_obsidian_bot gives one. There is a free trial."));
+    row.addText((tx) => {
+      tx.inputEl.type = "password";
+      tx.setPlaceholder(t("Paste your key here")).setValue(s.keys[now.id] || "")
+        .onChange(async (v) => { s.keys[now.id] = v.trim(); await save(); });
+      tx.inputEl.addEventListener("change", left);
+    });
+    if (now.id === "obsimind" && !now.key) row.addButton((b) => { getKey = b.buttonEl; b.setButtonText(t("Get a key")).onClick(() => { window.open(KEY_BOT_URL); }); });
+  }
+
+  if (apart && (now.id === "local" || now.id === "openai")) {
+    new Setting(box)
+      .setName(t("Server address"))
+      .setDesc(now.id === "local" ? t("Ollama's default is http://localhost:11434/v1 · LM Studio's is http://localhost:1234/v1") : "")
+      .addText((tx) => {
+        tx.setValue(s.bases[now.id] || "").onChange(async (v) => { s.bases[now.id] = v.trim() || p.base; await save(); });
+        tx.inputEl.addEventListener("change", left);
+      });
+  }
+
+  new Setting(box)
+    .setName(t("Embedding model"))
+    .setDesc(now.id === "local"
+      ? t("Empty means {0}; in Ollama download it first: ollama pull {0}. After a change the index has to be rebuilt.", p.embed)
+      : t("Empty means {0}. After a change the index has to be rebuilt.", p.embed))
+    .addText((tx) => {
+      tx.setPlaceholder(p.embed).setValue((s.embedModels && s.embedModels[now.id]) || "")
+        .onChange(async (v) => {
+          s.embedModels = Object.assign({}, s.embedModels);
+          if (v.trim()) s.embedModels[now.id] = v.trim();
+          else delete s.embedModels[now.id];
+          await save();
+        });
+      tx.inputEl.addEventListener("change", left);
+    });
+  return box;
+}
+
+/** Nothing was indexed: who refused, what they said, and where to change it. */
+function indexProblem(plugin, r) {
+  if (r.foreign) return r.error;
+  const p = embedTarget(plugin.settings);
+  const said = String(r.error || "").replace(/[\s.]+$/, "");
+  return /^HTTP 404\b/.test(said)
+    ? t("Nothing was indexed: {0} has no embedding model {1}. Choose another service or model: Index tab → «What the index is made with». Its answer: {2}.", serviceName(p), p.model, said)
+    : t("Nothing was indexed. The service {0} said: {1}. It is changed on the Index tab → «What the index is made with».", serviceName(p), said);
 }
 
 /** What indexing is, in plain words — open when meaning is still off. */
@@ -215,8 +334,8 @@ function ixExplain(c, open) {
   if (open) box.open = true;
   box.createEl("summary", { text: t("What indexing does, in plain words") });
   box.createEl("p", { text: t("Word search only finds notes containing the words you typed. Ask about «burnout» and a note that says «I have nothing left in the tank» will not come up, though it is exactly what you meant.") });
-  box.createEl("p", { text: t("Indexing fixes that. Each note is sent once to your provider, which returns a long list of numbers describing what the note is about — its meaning, expressed as coordinates. That list is kept in a file inside your vault. When you ask something, your question is turned into the same kind of numbers and compared against them, so notes about the same thing come up whatever words they use.") });
-  box.createEl("p", { text: t("Two things to know: the pass costs tokens, roughly a small fraction of a cent per note, and it happens once per note — only notes you change afterwards are done again. And the text of every note that gets indexed is sent to your provider, which is why private folders are excluded from it and why you can leave more folders out below.") });
+  box.createEl("p", { text: t("Indexing fixes that. Each note is sent once to the service that makes the index, and it returns a long list of numbers describing what the note is about — its meaning, expressed as coordinates. That list is kept in a file inside your vault. When you ask something, your question is turned into the same kind of numbers and compared against them, so notes about the same thing come up whatever words they use.") });
+  box.createEl("p", { text: t("Two things to know: the pass costs tokens, roughly a small fraction of a cent per note, and it happens once per note — only notes you change afterwards are done again. And the text of every note that gets indexed is sent to that service, which is why private folders are excluded from it and why you can leave more folders out below.") });
 }
 
 function ixSec(c, text) { c.createDiv({ cls: "oa-sec", text }); }

@@ -214,17 +214,25 @@ function webSearchOK(s) {
 }
 
 /**
+ * Quick models a service turned out not to have, by address, until the next
+ * start. «OpenAI» can be any compatible service, so the one picked for it here
+ * is a guess.
+ */
+const NO_FAST = new Set();
+const fastKey = (s, model) => [s.provider, (s.bases || {})[s.provider], model].join(" ");
+
+/**
  * The model that drives the tool loop, or "" for one model doing everything.
  *
  * Off when it would be the same model twice — that buys nothing and costs an
- * extra round trip at the handover.
+ * extra round trip at the handover — and when the service has no such model.
  */
 function fastModelFor(s) {
   const chosen = String(s.fastModel || "").trim();
   if (!chosen) return "";                       // one model does everything
   const fast = chosen === "auto" ? (FAST_MODELS[s.provider] || "") : chosen;
   const main = String((s.models && s.models[s.provider]) || "").trim();
-  return fast && fast !== main ? fast : "";
+  return fast && fast !== main && !NO_FAST.has(fastKey(s, fast)) ? fast : "";
 }
 
 function buildTools(s, plugin) {
@@ -913,7 +921,20 @@ class Agent {
       // answer, and which step that is only becomes clear once it arrives with
       // no tool calls. So they go out as they come and the view discards them
       // if the step turns out to have been a search after all.
-      const msg = await this.ask(messages, opts, handed ? onDelta : null);
+      let msg;
+      try { msg = await this.ask(messages, opts, handed ? onDelta : null); }
+      catch (e) {
+        /* The service does not have this quick model. The main one is the
+           user's own choice, so it does the whole turn instead of the turn
+           ending here. Any other refusal — the key, the balance, the network —
+           would meet the main model too, and is reported as it is. */
+        const why = String((e && e.message) || e);
+        const byName = /^HTTP \d/.test(why) && why.includes(fast.split("/").pop());
+        if (handed || this.cancelled || !(byName || /^HTTP 404\b/.test(why))) throw e;
+        if (/^HTTP 40[04]\b/.test(why)) NO_FAST.add(fastKey(s, fast));
+        handed = true;
+        continue;
+      }
       if (this.cancelled) return null;
 
       const calls = msg.tool_calls || [];
